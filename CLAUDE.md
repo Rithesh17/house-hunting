@@ -12,7 +12,7 @@ The search region is a **profile**: `regions/<slug>.yaml`, selected by
 the Heights, Journal Square, Hoboken, Weehawken, Union City, West New York (Greenville +
 Bergen-Lafayette = avoid; JSQ/McGinley/West Side/Union City/WNY = caution). Current user
 focus (2026-11-27): **whole 2BR/2BA only, ≤ $4,200** (≤ $5,000 only if exceptional),
-**≤ 1 mile from a Manhattan-bound PATH station**, posted/updated **≤ 30 days** on every
+**≤ 0.8 mile (straight line) from a Manhattan-bound PATH station**, posted/updated **≤ 30 days** on every
 source; each listing's `area` = its nearest PATH station (display label only — the
 safety tier ignores it). Earlier profiles: `menlo_park` (2026-11-06), `sf` (legacy).
 - When the user asks for a **new city/region**, follow **`regions/README.md`**:
@@ -296,7 +296,7 @@ This is the full cycle. Run it end to end:
    vetting, everything not on the dashboard is purged; Supabase is the managed set.
    The blocklist means purged ids are never re-pulled, re-detailed or re-vetted (this
    is what saves the Zillow/Zumper page visits). Objective gates also run before any
-   download: the profile's `max_path_miles` (1 mile from a Midtown PATH station) in
+   download: the profile's `max_path_miles` (0.8 mile from a Midtown PATH station) in
    `filters.objective_reject_reason` and the Zumper pin prefilter.
 4c. **Stage-1 contact reveal — BY HAND, ALL kept CL (not just the ones we email).**
    Once vetting has settled the good listings, reveal the reply relay (+ any phone) for

@@ -38,7 +38,7 @@ center: [40.7270, -74.0340]           # Newport PATH / Newport Centre (map defau
 # Objective in-area gate: Downtown JC (Paulus Hook -> Newport) + Journal Square /
 # McGinley + the Heights + Hoboken + Weehawken + Union City / West New York (south
 # part). South edge 40.703 keeps Greenville / most of Bergen-Lafayette out.
-# Tight box = every point within 1 mile (max_path_miles) of a Midtown PATH station
+# Tight box covers every point within 1 mile (max_path_miles is now 0.8, tighter) of a Midtown PATH station
 # (Journal Sq, Grove St, Newport, Hoboken), so pulls never fetch what can't qualify.
 bounds:
   lat: [40.704, 40.750]
@@ -160,7 +160,7 @@ owner_lookup: none            # DataSF assessor roll is SF-only -> owner check n
 # from coords + the real neighbourhood text).
 # Walkability rule (user, 2026-11-27): only listings within this many straight-line miles
 # of a Midtown PATH station are kept; scripts gate on it (filters + Zumper prefilter).
-max_path_miles: 1.0
+max_path_miles: 0.8   # user 2026-11-27: 1 mi is too far by road; 0.8 mi straight-line radius
 # `midtown`: has PATH service to Midtown (33rd St). Exchange Place is WTC-only.
 # Coordinates: OpenStreetMap PATH station nodes (operator "Port Authority Trans-Hudson",
 # network PATH), checked 2026-11-27; the earlier hand-entered points were 46-133 m off.
