@@ -6,7 +6,7 @@ const SUPABASE_URL = "https://tlgxbeglgcfftjfmdicf.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRsZ3hiZWdsZ2NmZnRqZm1kaWNmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE1NDQ1MjMsImV4cCI6MjA5NzEyMDUyM30.5IAInHbccMeG9oRGi0vOwBUNFUg96rdxhbYdfIW1puc";
 const COLUMNS = "id,url,source,price,bedrooms,bathrooms,image_urls,building_name,address,lat,lng,street,locality,short_address,region," +
                 "path_station,path_miles,walk_url,legit_score,fit_score,legit_label,area_tier," +
-                "verdict_summary,recommendation,red_flags,trust_reason,match_reason";
+                "verdict_summary,recommendation,red_flags,trust_reason,match_reason,first_seen_at";
 const ORDER = { ok: 0, caution: 1, avoid: 2 };
 const SITE_NAMES = { zillow: "Zillow", zumper: "Zumper", craigslist: "Craigslist", apartments: "Apartments.com", streeteasy: "StreetEasy" };
 const SITE_LOGOS = { zillow: "/icons/zillow.svg", zumper: "/icons/zumper.svg", craigslist: "/icons/craigslist.svg",
@@ -123,7 +123,8 @@ function makeCard(d) {
   fillSlots(card, d);
   Object.assign(card.dataset, { id: d.id, station: d.path_station ?? "", region: d.region ?? "", price: d.price ?? "",
                                 beds: d.bedrooms ?? "", baths: d.bathrooms ?? "", trust: d.legit_score ?? "",
-                                match: d.fit_score ?? "", miles: d.path_miles ?? "" });
+                                match: d.fit_score ?? "", miles: d.path_miles ?? "",
+                                added: d.first_seen_at ? Date.parse(d.first_seen_at) : "" });
   card.addEventListener("click", e => {
     const link = e.target.closest("a");
     if (link && !link.classList.contains("card__link")) return;      // e.g. Directions: open it normally
@@ -253,9 +254,10 @@ function restoreFilters() {
   }
 }
 
-// Sort: first click on a key sorts high -> low (distance: near -> far); clicking it again reverses.
+// Sort: first click on a key sorts high -> low (distance: near -> far; added: newest first);
+// clicking it again reverses.
 // "Recommended" (rank = load order: area tier, then match) is fixed: it never reverses.
-const DEFAULT_DIR = { rank: "asc", price: "desc", trust: "desc", match: "desc", miles: "asc" };
+const DEFAULT_DIR = { rank: "asc", added: "desc", price: "desc", trust: "desc", match: "desc", miles: "asc" };
 function onSort(e) {
   const btn = e.target.closest(".sort__btn");
   if (!btn) return;
