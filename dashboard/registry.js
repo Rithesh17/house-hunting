@@ -1,0 +1,306 @@
+// The Property Registry — data loading and binding only. Presentation lives in the
+// pages (index.html: list + card template; map/index.html: map), the shared detail
+// view partials/detail.html (a native <dialog>), and styles.css.
+const SUPABASE_URL = "https://tlgxbeglgcfftjfmdicf.supabase.co";
+// Public anon key: row-level security allows SELECT only (read-only), safe to ship.
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRsZ3hiZWdsZ2NmZnRqZm1kaWNmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE1NDQ1MjMsImV4cCI6MjA5NzEyMDUyM30.5IAInHbccMeG9oRGi0vOwBUNFUg96rdxhbYdfIW1puc";
+const COLUMNS = "id,url,source,price,bedrooms,bathrooms,image_urls,building_name,address,lat,lng,street,locality,short_address,region," +
+                "path_station,path_miles,walk_url,legit_score,fit_score,legit_label,area_tier," +
+                "verdict_summary,recommendation,red_flags,trust_reason,match_reason";
+const ORDER = { ok: 0, caution: 1, avoid: 2 };
+const SITE_NAMES = { zillow: "Zillow", zumper: "Zumper", craigslist: "Craigslist", apartments: "Apartments.com", streeteasy: "StreetEasy" };
+const SITE_LOGOS = { zillow: "/icons/zillow.svg", zumper: "/icons/zumper.svg", craigslist: "/icons/craigslist.svg",
+                     apartments: "/icons/apartments-logo.png" };
+const slug = s => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const money = v => `$${Math.round(v).toLocaleString("en-US")}`;
+const k = v => v >= 1000 ? `$${+(v / 1000).toFixed(1)}K` : `$${v}`;
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const PAGE = document.body.dataset.page;   // "list" | "map"
+const form = $('[data-role="filters"]'), list = $('[data-role="list"]');
+let detail = null, map = null;
+const bind = (name, value) => { $(`[data-bind="${name}"]`).value = value; };
+
+// Fill every [data-slot] under `root` from listing `d` (same slots in card + detail).
+function fillSlots(root, d) {
+  for (const el of root.querySelectorAll("[data-slot]")) {
+    const key = el.dataset.slot, v = d[key];
+    if (key === "photos") {
+      el.replaceChildren(...(d.image_urls || []).map(src => Object.assign(new Image(),
+        { className: "photo", src, alt: d.short_address || "", loading: "lazy", referrerPolicy: "no-referrer" })));
+      if (el.dataset.anchor) el.querySelectorAll(".photo").forEach((img, i) => { img.id = `${el.dataset.anchor}-${i}`; });
+      el.scrollLeft = 0;
+    } else if (key === "thumbs") {
+      el.replaceChildren(...(d.image_urls || []).map((src, i) => {
+        const a = Object.assign(document.createElement("a"), { className: "thumbs__item", href: `#photo-${i}` });
+        a.setAttribute("aria-label", `Photo ${i + 1}`);
+        a.append(Object.assign(new Image(), { className: "thumbs__img", src, alt: "", loading: "lazy", referrerPolicy: "no-referrer" }));
+        return a;
+      }));
+      el.scrollLeft = 0;
+    } else if (key === "legit_score" || key === "fit_score") {
+      ($("[data-value]", el) || el).textContent = v == null ? "" : Math.round(v);   // chip or meter value
+      el.style.setProperty("--score", v ?? 0);
+    } else if (key === "price") el.textContent = v == null ? "Price on request" : money(v);
+    else if (key === "path_miles") el.textContent = v == null ? "" : v.toFixed(1);
+    else if (key === "path") el.toggleAttribute("data-near", d.path_miles != null && d.path_miles < 0.1);
+    else if (key === "red_flags") el.replaceChildren(...(d.red_flags || []).map(t => Object.assign(document.createElement("li"), { textContent: t })));
+    else if (key === "url") el.href = d.url || "#";
+    else if (key === "walk_url") { if (v) el.href = v; else el.removeAttribute("href"); }
+    else if (key === "source_logo") {   // site logo from icons/; the site's name is its alt text
+      el.src = SITE_LOGOS[d.source] || ""; el.alt = SITE_NAMES[d.source] || d.source || "original listing";
+    }
+    else if (key === "maps") {   // search the full address; fall back to the coordinates
+      const q = d.address || (d.lat != null && d.lng != null ? `${d.lat},${d.lng}` : "");
+      if (q) el.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+      else el.removeAttribute("href");
+    } else if (key === "region_link") {   // neighborhood name -> its section of the article
+      el.textContent = d.region || ""; el.href = `/neighborhood/#${slug(d.region)}`;
+    } else if (key === "permalink") el.href = `?id=${encodeURIComponent(d.id)}`;
+    else if (key === "bedrooms" || key === "bathrooms") el.textContent = v ?? "–";
+    else el.textContent = v ?? "";
+  }
+}
+
+// Each listing has a shareable URL (?id=<id>); the dialog follows the address bar.
+const byId = new Map();
+const linkedId = () => new URLSearchParams(location.search).get("id") ||
+                       (location.hash.match(/^#id=(.+)$/) || [])[1];
+
+let current = null;   // listing shown in the dialog (for the copy / share buttons)
+
+function openDetail(d, push = true) {
+  if (push) history.pushState({ id: d.id }, "", `?id=${encodeURIComponent(d.id)}`);
+  current = d;
+  fillSlots(detail, d);
+  detail.scrollTop = 0;
+  if (!detail.open) PAGE === "map" ? detail.show() : detail.showModal();
+  $(".detail__grid", detail).scrollTop = 0;   // map: side panel, map stays usable
+  if (map?.getLayer("pin-selected")) map.setFilter("pin-selected", ["==", ["get", "id"], d.id]);
+  if (map && d.lat != null) {   // keep the pin visible beside / above the card
+    const r = detail.getBoundingClientRect(), m = map.getContainer().getBoundingClientRect();
+    const phone = matchMedia("(max-width: 560px)").matches;
+    map.easeTo({ center: [d.lng, d.lat], zoom: Math.max(map.getZoom(), 16),   // past clustering, so the pin shows
+                 padding: phone ? { bottom: m.bottom - r.top, top: 0, left: 0, right: 0 }
+                                                       : { right: m.right - r.left, top: 0, bottom: 0, left: 0 } });
+  }
+}
+
+function syncFromUrl() {
+  const d = byId.get(linkedId());
+  if (d) openDetail(d, false); else if (detail.open) detail.close();
+}
+
+function wireDetail() {
+detail.addEventListener("close", () => {
+  if (map?.getLayer("pin-selected")) map.setFilter("pin-selected", ["==", ["get", "id"], ""]);
+  if (!linkedId()) return;
+  if (history.state?.id) history.back();             // opened here: step back to the list
+  else history.replaceState(null, "", location.pathname);  // arrived via a shared link
+});
+
+// Copy: the full address as written. Share: a link to this listing (plain URL + rich hyperlink).
+detail.addEventListener("click", async e => {
+  const btn = e.target.closest("[data-action]");
+  if (!btn || !current) return;
+  if (btn.dataset.action === "copy-address") {
+    await navigator.clipboard.writeText(current.address || current.short_address || "");
+  } else {
+    const url = `${location.origin}${location.pathname}?id=${encodeURIComponent(current.id)}`;
+    const name = current.street || current.short_address || "Listing";
+    const html = `<a href="${url}">${name.replace(/[<&]/g, c => c === "<" ? "&lt;" : "&amp;")}</a>`;
+    await navigator.clipboard.write([new ClipboardItem({
+      "text/plain": new Blob([url], { type: "text/plain" }),
+      "text/html": new Blob([html], { type: "text/html" }) })]);
+  }
+  btn.toggleAttribute("data-copied", true);
+  setTimeout(() => btn.removeAttribute("data-copied"), 1400);
+});
+}
+
+function makeCard(d) {
+  const card = $("#card-template").content.firstElementChild.cloneNode(true);
+  fillSlots(card, d);
+  Object.assign(card.dataset, { id: d.id, station: d.path_station ?? "", region: d.region ?? "", price: d.price ?? "",
+                                beds: d.bedrooms ?? "", baths: d.bathrooms ?? "", trust: d.legit_score ?? "",
+                                match: d.fit_score ?? "", miles: d.path_miles ?? "" });
+  card.addEventListener("click", e => {
+    const link = e.target.closest("a");
+    if (link && !link.classList.contains("card__link")) return;      // e.g. Directions: open it normally
+    if (link && (e.ctrlKey || e.metaKey || e.shiftKey || e.button)) return;   // listing link in a new tab
+    // clicks on the photo arrows (CSS ::scroll-button) keep their default (flip photo)
+    const t = $(".card__track", card).getBoundingClientRect();
+    const onArrow = e.clientY > t.top + t.height / 2 - 18 && e.clientY < t.top + t.height / 2 + 18 &&
+                    (e.clientX < t.left + 40 || e.clientX > t.right - 40);
+    if (onArrow) return;
+    e.preventDefault();
+    openDetail(d);
+  });
+  return card;
+}
+
+function addOptions(name, values) {
+  for (const v of values) form.elements[name].append(new Option(v, v));
+}
+
+// Filters (home list and map): match listing data, then show the matching cards / pins.
+let ROWS = [];
+const asFeatures = rows => ({ type: "FeatureCollection", features: rows.filter(d => d.lat != null && d.lng != null)
+  .map(d => ({ type: "Feature", properties: { id: d.id }, geometry: { type: "Point", coordinates: [d.lng, d.lat] } })) });
+
+function apply() {
+  const f = Object.fromEntries(new FormData(form));
+  const lo = Math.min(+f.pmin, +f.pmax), hi = Math.max(+f.pmin, +f.pmax), top = +form.elements.pmax.max;
+  const others = ROWS.filter(d => (!f.station || d.path_station === f.station) && (!f.region || d.region === f.region) &&
+                                  (!f.beds || String(d.bedrooms) === f.beds) && (!f.baths || String(d.bathrooms) === f.baths));
+  const shown = others.filter(d => (d.price ?? 0) >= lo && (d.price ?? 0) <= hi);
+  const ids = new Set(shown.map(d => d.id));
+  if (list) list.querySelectorAll(".card").forEach(c => { c.hidden = !ids.has(c.dataset.id); });
+  map?.getSource("listings")?.setData(asFeatures(shown));
+
+  // histogram: listings passing the other filters, bars inside [lo, hi] lit
+  const bins = 28, w = top / bins, counts = Array(bins).fill(0);
+  others.forEach(d => counts[Math.min(bins - 1, Math.floor((d.price ?? 0) / w))]++);
+  const peak = Math.max(1, ...counts);
+  $('[data-bind="price-hist"]').replaceChildren(...counts.map((n, i) => {
+    const bar = Object.assign(document.createElement("span"), { className: "price-filter__bar",
+                              title: `${money(i * w)}–${money((i + 1) * w)}: ${n}` });
+    bar.style.setProperty("--h", `${n ? Math.max(6, n / peak * 100) : 2}%`);
+    bar.toggleAttribute("data-on", (i + 1) * w > lo && i * w < hi);
+    return bar;
+  }));
+  $(".price-filter__range").style.setProperty("--lo", `${lo / top * 100}%`);
+  $(".price-filter__range").style.setProperty("--hi", `${hi / top * 100}%`);
+  bind("price-min", lo > 0 ? money(lo) : "No min");
+  bind("price-max", hi < top ? money(hi) : "No max");
+  bind("price-summary", lo > 0 && hi < top ? `${k(lo)} – ${k(hi)}` : lo > 0 ? `From ${k(lo)}` : hi < top ? `Up to ${k(hi)}` : "Any price");
+  form.toggleAttribute("data-active", ["station", "region", "beds", "baths"].some(n => f[n]) || lo > 0 || hi < top);
+  const noun = PAGE === "map" ? "listings" : "entries on record";
+  bind("count", shown.length === ROWS.length ? `${ROWS.length} ${noun}` : `${shown.length} of ${ROWS.length} ${noun}`);
+}
+
+function initFilters(rows) {
+  ROWS = rows;
+  const uniq = key => [...new Set(rows.map(d => d[key]).filter(v => v != null))].sort((a, b) => a < b ? -1 : 1);
+  addOptions("region", uniq("region"));
+  addOptions("beds", uniq("bedrooms"));
+  addOptions("baths", uniq("bathrooms"));
+  const top = Math.ceil(Math.max(0, ...rows.map(d => d.price || 0)) / 100) * 100;
+  for (const n of ["pmin", "pmax"]) form.elements[n].max = top;
+  form.elements.pmax.value = form.elements.pmax.defaultValue = top;
+  bind("price-top", k(top));
+  form.addEventListener("input", apply);
+  form.addEventListener("reset", () => setTimeout(apply));
+}
+
+// Sort: first click on a key sorts high -> low (distance: near -> far); clicking it again reverses.
+// "Recommended" (rank = load order: area tier, then match) is fixed: it never reverses.
+const DEFAULT_DIR = { rank: "asc", price: "desc", trust: "desc", match: "desc", miles: "asc" };
+function onSort(e) {
+  const btn = e.target.closest(".sort__btn");
+  if (!btn) return;
+  const key = btn.dataset.sort;
+  const dir = key !== "rank" && btn.getAttribute("aria-checked") === "true" ? (btn.dataset.dir === "asc" ? "desc" : "asc") : DEFAULT_DIR[key];
+  form.querySelectorAll(".sort__btn").forEach(b => b.setAttribute("aria-checked", String(b === btn)));
+  btn.dataset.dir = dir;
+  bind("sort-summary", key === "rank" ? btn.textContent : `${btn.textContent} ${dir === "asc" ? "↑" : "↓"}`);
+  $("#sort-menu").hidePopover();
+  const val = c => c.dataset[key] === "" ? null : +c.dataset[key];
+  const cards = [...list.querySelectorAll(".card")].sort((a, b) => {
+    const x = val(a), y = val(b);
+    if (x === null || y === null) return (x === null) - (y === null);   // missing values last
+    return dir === "asc" ? x - y : y - x;
+  });
+  list.append(...cards);
+}
+
+function initList(rows) {
+  initFilters(rows);
+  list.append(...rows.map((d, i) => { const c = makeCard(d); c.dataset.rank = i; return c; }));
+  list.dataset.loaded = "";
+  form.addEventListener("click", onSort);
+  apply();
+}
+
+// Map: OpenMapTiles vector tiles (OpenStreetMap data) served by OpenFreeMap, drawn with
+// MapLibre. Zoomed out, nearby listings merge into a numbered cluster; zoomed in, each
+// listing is a pin that opens the detail panel. Clustering is MapLibre's built-in GeoJSON
+// clustering, so only the visible clusters/pins are drawn.
+function initMap(rows) {
+  const gold = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#c9a45c";
+  const navy = getComputedStyle(document.documentElement).getPropertyValue("--paper").trim() || "#101c2e";
+  const placed = rows.filter(d => d.lat != null && d.lng != null);
+  map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/dark",
+                             center: [-74.045, 40.727], zoom: 12.5, attributionControl: { compact: true } });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+  map.on("load", async () => {
+    const icon = Object.assign(new Image(64, 84), { src: "/icons/map-pin.svg" });
+    await icon.decode();
+    map.addImage("pin", icon, { pixelRatio: 1 });
+    map.addSource("listings", { type: "geojson", cluster: true, clusterRadius: 50, clusterMaxZoom: 15,
+      data: asFeatures(placed) });
+    map.addLayer({ id: "cluster-halo", type: "circle", source: "listings", filter: ["has", "point_count"],
+      paint: { "circle-color": gold, "circle-opacity": 0.3, "circle-radius": ["step", ["get", "point_count"], 19, 10, 24, 25, 30] } });
+    map.addLayer({ id: "clusters", type: "circle", source: "listings", filter: ["has", "point_count"],
+      paint: { "circle-color": gold, "circle-radius": ["step", ["get", "point_count"], 14, 10, 18, 25, 23] } });
+    map.addLayer({ id: "cluster-count", type: "symbol", source: "listings", filter: ["has", "point_count"],
+      layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": ["Noto Sans Bold"], "text-size": 13 },
+      paint: { "text-color": navy } });
+    // single listing: teardrop pin with a house (icons/map-pin.svg), tip on the location
+    map.addLayer({ id: "pins", type: "symbol", source: "listings", filter: ["!", ["has", "point_count"]],
+      layout: { "icon-image": "pin", "icon-size": 0.45, "icon-anchor": "bottom", "icon-allow-overlap": true } });
+    map.addLayer({ id: "pin-selected", type: "symbol", source: "listings", filter: ["==", ["get", "id"], ""],
+      layout: { "icon-image": "pin", "icon-size": 0.65, "icon-anchor": "bottom", "icon-allow-overlap": true } });
+    map.on("click", "clusters", async e => {   // zoom into a cluster
+      const f = e.features[0];
+      const z = await map.getSource("listings").getClusterExpansionZoom(f.properties.cluster_id);
+      map.easeTo({ center: f.geometry.coordinates, zoom: z });
+    });
+    map.on("click", "pins", e => openDetail(byId.get(e.features[0].properties.id)));
+    map.on("click", "pin-selected", e => openDetail(byId.get(e.features[0].properties.id)));
+    for (const l of ["clusters", "pins", "pin-selected"]) {
+      map.on("mouseenter", l, () => { map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", l, () => { map.getCanvas().style.cursor = ""; });
+    }
+    // PATH stations: blue badge with the PATH logo (icons/Path_logo.png), name on hover
+    fetch("/path-stations.json").then(r => r.json()).then(stations => stations.forEach(s => {
+      const el = Object.assign(document.createElement("div"), { className: "path-marker", title: `${s.name} PATH station` });
+      el.append(Object.assign(new Image(), { src: "/icons/Path_logo.png", alt: `${s.name} PATH`, className: "path-marker__logo" }),
+                Object.assign(document.createElement("span"), { className: "path-marker__name", textContent: s.name }));
+      new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([s.lng, s.lat]).addTo(map);
+    }));
+    if (placed.length) {
+      const b = new maplibregl.LngLatBounds();
+      placed.forEach(d => b.extend([d.lng, d.lat]));
+      map.fitBounds(b, { padding: 40, duration: 0 });
+    }
+    apply();   // filters chosen before the map finished loading
+    if (current && detail.open) openDetail(current, false);   // a shared ?id= link opened before the map was ready
+  });
+  initFilters(rows);
+  apply();
+}
+
+async function load() {
+  try {
+    const [partial, r] = await Promise.all([
+      fetch("/partials/detail.html").then(x => x.text()),
+      fetch(`${SUPABASE_URL}/rest/v1/listings?select=${COLUMNS}`,
+            { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }),
+    ]);
+    document.body.insertAdjacentHTML("beforeend", partial);
+    detail = $("#detail");
+    wireDetail();
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const rows = (await r.json()).filter(d => d.legit_label !== "likely-scam")
+      .sort((a, b) => (ORDER[a.area_tier] ?? 3) - (ORDER[b.area_tier] ?? 3) || (b.fit_score ?? -1) - (a.fit_score ?? -1));
+    rows.forEach(d => byId.set(d.id, d));
+    if (PAGE === "map") initMap(rows); else initList(rows);
+    addEventListener("popstate", syncFromUrl);
+    syncFromUrl();
+  } catch (e) {
+    console.error(e);
+    bind("count", "Couldn't load listings. Try again shortly.");
+  }
+}
+load();

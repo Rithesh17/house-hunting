@@ -1,0 +1,32 @@
+[
+ {
+  "name": "Journal Square",
+  "lat": 40.73181,
+  "lng": -74.06287,
+  "midtown": true
+ },
+ {
+  "name": "Grove Street",
+  "lat": 40.71926,
+  "lng": -74.0421,
+  "midtown": true
+ },
+ {
+  "name": "Exchange Place",
+  "lat": 40.71673,
+  "lng": -74.03246,
+  "midtown": false
+ },
+ {
+  "name": "Newport",
+  "lat": 40.7268,
+  "lng": -74.03476,
+  "midtown": true
+ },
+ {
+  "name": "Hoboken",
+  "lat": 40.73549,
+  "lng": -74.02862,
+  "midtown": true
+ }
+]

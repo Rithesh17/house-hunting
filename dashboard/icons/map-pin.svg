@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="84" viewBox="0 0 64 84">
+  <!-- teardrop: gold body, navy outline; tip at the bottom centre -->
+  <path d="M32 81C32 81 6 50 6 31a26 26 0 0 1 52 0C58 50 32 81 32 81Z" fill="#c9a45c" stroke="#101c2e" stroke-width="4" stroke-linejoin="round"/>
+  <!-- house -->
+  <path d="M32 15 16 28.5h4.5V45h8.5V35.5h6V45h8.5V28.5H48Z" fill="#101c2e" stroke="#101c2e" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>

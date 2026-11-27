@@ -1,23 +1,125 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Coming soon</title>
-  <style>
-    :root { color-scheme: light dark; --bg: #fafaf9; --fg: #1c1917; --muted: #78716c; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #0c0a09; --fg: #f5f5f4; --muted: #a8a29e; } }
-    html, body { height: 100%; margin: 0; }
-    body { display: grid; place-items: center; background: var(--bg); color: var(--fg);
-           font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 0 16px; }
-    h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); margin: 0 0 .25rem; font-weight: 650; letter-spacing: -.01em; }
-    p { margin: 0; color: var(--muted); }
-  </style>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The Property Registry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&amp;display=swap" />
+<link rel="stylesheet" href="/styles.css" />
 </head>
-<body>
-  <main>
-    <h1>Coming soon</h1>
-    <p>A new view is on its way.</p>
+<body data-page="list">
+  <nav class="navbar" aria-label="Site">
+    <a class="navbar__brand" href="/" aria-current="page">The Property Registry</a>
+    <a class="navbar__link" href="/map/">Map</a>
+    <a class="navbar__link" href="/neighborhood/">Neighborhoods</a>
+  </nav>
+  <main class="page">
+    <header class="masthead">
+      <h1 class="masthead__title">The Property Registry</h1>
+      <p class="masthead__count"><output data-bind="count">Loading&hellip;</output></p>
+    </header>
+
+    <div class="filter-bar">
+      <input class="filter-bar__switch" type="checkbox" id="filters-open" />
+      <input class="filter-bar__switch" type="checkbox" id="sort-open" />
+      <div class="filter-bar__toggles">
+        <label class="filter-bar__toggle filter-bar__toggle--filters" for="filters-open">Filters</label>
+        <label class="filter-bar__toggle filter-bar__toggle--sort" for="sort-open">Sort</label>
+      </div>
+      <form class="filters" aria-label="Filter listings" data-role="filters">
+        <div class="filter price-filter">
+          <span class="filter__label" id="price-label">Price</span>
+          <button type="button" class="filter__control price-filter__toggle" popovertarget="price-panel"
+                  aria-describedby="price-label"><output data-bind="price-summary">Any price</output></button>
+          <div class="price-filter__panel" id="price-panel" popover aria-label="Price range">
+            <div class="price-filter__hist" data-bind="price-hist" aria-hidden="true"></div>
+            <div class="price-filter__range">
+              <input class="price-filter__thumb" type="range" name="pmin" min="0" max="5000" step="25" value="0" aria-label="Minimum price" />
+              <input class="price-filter__thumb" type="range" name="pmax" min="0" max="5000" step="25" value="5000" aria-label="Maximum price" />
+            </div>
+            <div class="price-filter__ends"><span>$0</span><output data-bind="price-top"></output></div>
+            <div class="price-filter__values">
+              <div class="price-filter__field"><span class="filter__label">Min</span><output class="price-filter__value" data-bind="price-min">No min</output></div>
+              <span class="price-filter__dash" aria-hidden="true">&ndash;</span>
+              <div class="price-filter__field"><span class="filter__label">Max</span><output class="price-filter__value" data-bind="price-max">No max</output></div>
+            </div>
+          </div>
+        </div>
+        <div class="filter">
+          <label class="filter__label" for="f-station">Nearest PATH</label>
+          <select class="filter__control" id="f-station" name="station">
+            <option value="">All stations</option>
+            <option>Journal Square</option>
+            <option>Grove Street</option>
+            <option>Newport</option>
+            <option>Hoboken</option>
+          </select>
+        </div>
+        <div class="filter">
+          <label class="filter__label" for="f-region">Neighborhood</label>
+          <select class="filter__control" id="f-region" name="region" data-options="region">
+            <option value="">All neighborhoods</option>
+          </select>
+        </div>
+        <div class="filter">
+          <label class="filter__label" for="f-beds">Bedrooms</label>
+          <select class="filter__control" id="f-beds" name="beds" data-options="beds">
+            <option value="">Any beds</option>
+          </select>
+        </div>
+        <div class="filter">
+          <label class="filter__label" for="f-baths">Bathrooms</label>
+          <select class="filter__control" id="f-baths" name="baths" data-options="baths">
+            <option value="">Any baths</option>
+          </select>
+        </div>
+        <button type="reset" class="filters__reset">Clear filters</button>
+      <div class="filter sort">
+        <span class="filter__label" id="sort-label">Sort by</span>
+        <button type="button" class="filter__control sort__toggle" popovertarget="sort-menu"
+                aria-describedby="sort-label"><output data-bind="sort-summary">Recommended</output></button>
+        <div class="sort__menu" id="sort-menu" popover role="menu" aria-label="Sort by">
+          <button type="button" class="sort__btn" role="menuitemradio" data-sort="rank" aria-checked="true">Recommended</button>
+          <button type="button" class="sort__btn" role="menuitemradio" data-sort="price">Price</button>
+          <button type="button" class="sort__btn" role="menuitemradio" data-sort="trust">Trust</button>
+          <button type="button" class="sort__btn" role="menuitemradio" data-sort="match">Match</button>
+          <button type="button" class="sort__btn" role="menuitemradio" data-sort="miles">Distance to PATH</button>
+        </div>
+      </div>
+      </form>
+    </div>
+
+    <section class="listings" aria-label="Listings" data-role="list">
+      <p class="listings__empty">No listings match these filters.</p>
+    </section>
   </main>
+
+  <template id="card-template">
+    <article class="card">
+      <div class="card__media">
+        <div class="card__track" data-slot="photos" aria-label="Photos"></div>
+        <span class="tag" data-slot="building_name"></span>
+        <div class="scores card__scores">
+          <span class="score" data-slot="legit_score" data-label="Trust"></span>
+          <span class="score" data-slot="fit_score" data-label="Match"></span>
+        </div>
+      </div>
+      <div class="card__body">
+        <div class="card__priceline">
+          <h2 class="price"><a class="card__link" data-slot="permalink" aria-haspopup="dialog"><span data-slot="price"></span><span class="price__per">/mo</span></a></h2>
+          <span class="beds"><span data-slot="bedrooms"></span> bd / <span data-slot="bathrooms"></span> ba</span>
+        </div>
+        <p class="card__addr" data-slot="short_address"></p>
+        <div class="card__pathline">
+          <p class="path-info" data-slot="path"><img class="path-info__logo" src="/icons/Path_logo.png" alt="PATH" width="200" height="106" /><span class="path-info__text"><span class="path-info__near">Next to </span><span data-slot="path_station"></span><span class="path-info__far"> <span data-slot="path_miles"></span> mi</span></span></p>
+          <a class="directions-link" data-slot="walk_url" target="_blank" rel="noopener">Directions<span class="directions-link__icon" aria-hidden="true"></span></a>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <script src="/registry.js"></script>
 </body>
 </html>

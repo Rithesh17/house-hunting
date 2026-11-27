@@ -97,28 +97,23 @@ areas:
   - { name: "West New York",      group: "west_new_york", match: ["west new york"] }
   - { name: "Jersey City",        group: "jersey_city_other", match: ["jersey city"] }
 
-# --- area model (same tier semantics as the SF model; see scripts/geo.py) -----------
-# Sources (2026-11 lookup): HomeSnacks 2025 + AreaVibes + city-data/r/jerseycity
-# consistently name Greenville and Bergen-Lafayette as JC's highest-crime areas, West
-# Side next; Liberty Park / the Waterfront (Newport, Exchange Place) / Downtown /
-# Hoboken are the safest. Journal Square / McGinley = mixed (busy transit hub,
-# property crime) -> caution. Union City / West New York = dense, moderate -> caution.
-# JC hit record-low homicides in 2024 (Patch). Proposed by the agent 2026-11-25.
-unsafe:
-  names: ["greenville", "bergen-lafayette", "bergen lafayette", "communipaw"]
-  zones:
-    - { name: "Greenville",        lat: 40.6930, lng: -74.0850, radius_km: 1.80 }
-    - { name: "Bergen-Lafayette",  lat: 40.7095, lng: -74.0700, radius_km: 0.90 }
-caution:
-  names: ["journal square", "india square", "mcginley", "west side", "marion",
-          "union city", "west new york"]
-  zones:
-    - { name: "Journal Square",    lat: 40.7330, lng: -74.0630, radius_km: 0.60 }
-    - { name: "McGinley Square",   lat: 40.7255, lng: -74.0680, radius_km: 0.50 }
-    - { name: "West Side / Marion", lat: 40.7290, lng: -74.0800, radius_km: 0.80 }
-    - { name: "Union City (south)", lat: 40.7640, lng: -74.0390, radius_km: 0.55 }
-    - { name: "Union City (north)", lat: 40.7800, lng: -74.0300, radius_km: 0.55 }
-    - { name: "West New York",     lat: 40.7870, lng: -74.0080, radius_km: 0.60 }
+# --- area model: OFFICIAL crime data (rebuilt 2026-11-27; see scripts/geo.py) --------
+# Built by `py tools/build_crime_model.py` into regions/jersey_city_crime.json from:
+#   * JCPD JC IMPACT portal (impact.jcnj.org): 2026 YTD incidents, block-level coords
+#   * Jersey City open data: official neighborhood polygons (53 nbhds in 6 areas) and
+#     2020 census tracts (population)
+#   * US Census TIGERweb: Hudson County town boundaries (Hoboken, Weehawken, ...)
+#   * FBI Crime Data Explorer 2024 (Table 8): town-level rates outside Jersey City
+# Tier (deliberately mild): inside JC, violent incidents within 0.25 mi of the listing
+# ranked against every census-tract point in the city -> <75th pct ok, 75-90th caution,
+# >=90th avoid. Outside JC: the town's FBI violent rate vs Jersey City's (all lower -> ok).
+# Match factors are softer than the SF model (caution x0.9, avoid x0.75).
+# Refresh the data a few times a year (re-run the build script, then sync).
+# The old hand-drawn name/zone circles (Greenville + Bergen-Lafayette avoid; Journal Sq /
+# McGinley / West Side caution) were opinion-based and are retired.
+crime_model:
+  file: regions/jersey_city_crime.json
+  match_factor: { ok: 1.0, caution: 0.9, avoid: 0.75 }
 
 # --- sources ----------------------------------------------------------------------
 craigslist:
@@ -164,10 +159,13 @@ owner_lookup: none            # DataSF assessor roll is SF-only -> owner check n
 # Each listing's `area` shows its nearest Manhattan-bound PATH station. These labels are
 # display-only: geo.classify ignores them for the safety-tier name match (the tier comes
 # from coords + the real neighbourhood text).
+# `midtown`: has PATH service to Midtown (33rd St). Exchange Place is WTC-only.
+# Coordinates: OpenStreetMap PATH station nodes (operator "Port Authority Trans-Hudson",
+# network PATH), checked 2026-11-27; the earlier hand-entered points were 46-133 m off.
 path_stations:
-  - { name: "Journal Square", lat: 40.73301, lng: -74.06289 }
-  - { name: "Grove Street",   lat: 40.71967, lng: -74.04306 }
-  - { name: "Exchange Place", lat: 40.71625, lng: -74.03282 }
-  - { name: "Newport",        lat: 40.72699, lng: -74.03375 }
-  - { name: "Hoboken",        lat: 40.73525, lng: -74.02908 }
+  - { name: "Journal Square", lat: 40.73181, lng: -74.06287, midtown: true }    # OSM node 296926855
+  - { name: "Grove Street",   lat: 40.71926, lng: -74.04210, midtown: true }    # OSM node 1078335224
+  - { name: "Exchange Place", lat: 40.71673, lng: -74.03246, midtown: false }   # OSM node 1280340166
+  - { name: "Newport",        lat: 40.72680, lng: -74.03476, midtown: true }    # OSM node 1293095286
+  - { name: "Hoboken",        lat: 40.73549, lng: -74.02862, midtown: true }    # OSM Hoboken (PATH), Hudson Place
 area_display_labels: ["Journal Square", "Grove Street", "Exchange Place", "Newport", "Hoboken"]

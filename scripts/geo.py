@@ -26,6 +26,9 @@ is a caution name). The model lives in config.yaml under `unsafe:` and `caution:
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import math
 
 import common
@@ -146,6 +149,80 @@ def _match(area_text, place_name, lat, lng, cfg) -> tuple:
             _zone_hit(lat, lng, cfg))
 
 
+# --- official-data crime model (regions with `crime_model:`, e.g. jersey_city) -------
+# Built by tools/build_crime_model.py from official sources (JCPD IMPACT incidents,
+# Jersey City open-data neighborhood polygons + 2020 tracts, Census TIGER town
+# boundaries, FBI 2024 town rates). Replaces hand-drawn name/zone circles.
+_CRIME = None
+
+
+def _crime_model() -> dict | None:
+    global _CRIME
+    if _CRIME is None:
+        cfg = common.cached_config()["region"].get("crime_model")
+        if not cfg:
+            _CRIME = {}
+        else:
+            path = Path(__file__).resolve().parent.parent / cfg["file"]
+            _CRIME = json.loads(path.read_text(encoding="utf-8")) | {"cfg": cfg}
+    return _CRIME or None
+
+
+def _in_ring(x, y, ring) -> bool:
+    c, j = False, len(ring) - 1
+    for i in range(len(ring)):
+        xi, yi = ring[i]; xj, yj = ring[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi + 1e-15) + xi:
+            c = not c
+        j = i
+    return c
+
+
+def _in_geom(lng, lat, geom) -> bool:
+    polys = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
+    return any(_in_ring(lng, lat, p[0]) and not any(_in_ring(lng, lat, h) for h in p[1:]) for p in polys)
+
+
+def neighborhood(lat, lng) -> dict | None:
+    """Official place for coords: {town, area, name}. Inside Jersey City `area` is one
+    of the city's 6 official areas (Downtown, Heights, ...) and `name` the official
+    neighborhood (Hamilton Park, ...); elsewhere area = name = the TIGER town."""
+    m = _crime_model()
+    if not m or lat is None or lng is None:
+        return None
+    for n in m["neighborhoods"]:
+        if _in_geom(lng, lat, n["geometry"]):
+            return {"town": "Jersey City", "area": n["area"], "name": n["name"]}
+    for t in m["towns"]:
+        if _in_geom(lng, lat, t["geometry"]):
+            return {"town": t["name"], "area": t["name"], "name": t["name"]}
+    return None
+
+
+def local_violent(lat, lng) -> int:
+    """Violent incidents (JCPD, current year to date) within the model radius."""
+    m = _crime_model()
+    r = m["radius_mi"] * 1.609344
+    return sum(1 for a, b in m["violent_points"]
+               if abs(a - lat) < 0.005 and abs(b - lng) < 0.007 and haversine_km(lat, lng, a, b) <= r)
+
+
+def _crime_tier(lat, lng, m) -> dict:
+    place = neighborhood(lat, lng)
+    if not place:
+        return {"area_tier": "ok", "area_name": common.cached_config()["region"].get("label"), "unsafe": False}
+    if place["town"] != "Jersey City":
+        rates = m["town_rates_2024"]
+        town = rates.get(place["town"], {}).get("violent_per_100k")
+        jc = rates["Jersey City"]["violent_per_100k"]
+        tier = "ok" if town is None or town <= jc else "caution"
+        return {"area_tier": tier, "area_name": place["area"], "unsafe": False}
+    n = local_violent(lat, lng)
+    th = m["thresholds"]
+    tier = "avoid" if n >= th["avoid"] else "caution" if n >= th["caution"] else "ok"
+    return {"area_tier": tier, "area_name": place["area"], "unsafe": tier == "avoid", "violent_nearby": n}
+
+
 def classify(lat, lng, area_text: str | None = None,
              place_name: str | None = None) -> dict:
     """Return {area_tier, area_name, unsafe}; area_tier is 'avoid' | 'caution' | 'ok'.
@@ -160,6 +237,9 @@ def classify(lat, lng, area_text: str | None = None,
     # Non-legacy region profiles (regions/<slug>.yaml) carry their own unsafe/caution
     # model (overlaid by common.load_config) and skip the SF-specific East Bay branch.
     legacy = common.region_is_legacy()
+    m = None if legacy else _crime_model()
+    if m and lat is not None and lng is not None:
+        return _crime_tier(lat, lng, m)
     # Profiles may use `area` as a display label (e.g. nearest PATH station). Such a
     # label is not a neighbourhood, so it must not drive the safety-tier name match.
     lbls = {x.lower() for x in (common.cached_config()["region"].get("area_display_labels") or [])}
@@ -195,7 +275,9 @@ def display_match(fit_score, area_tier) -> int:
     a low match and a CAUTION area reads as a discounted one — a fine unit in a
     lesser-for-you area is a lesser fit. Trust (legit_score) is untouched: it
     measures scam-risk, not desirability."""
-    return round((fit_score or 0) * MATCH_FACTOR.get(area_tier, 1.0))
+    m = None if common.region_is_legacy() else _crime_model()
+    factors = (m["cfg"].get("match_factor") if m else None) or MATCH_FACTOR
+    return round((fit_score or 0) * factors.get(area_tier, 1.0))
 
 
 # Ranking groups: prime 'ok' first, then 'caution', then 'avoid' at the bottom.

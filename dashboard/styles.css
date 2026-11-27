@@ -1,0 +1,508 @@
+/* The Property Registry — Midnight edition.
+   All presentation lives here: layout, the photo carousel (scroll-snap + ::scroll-button),
+   the price popover (HTML popover + anchor positioning), score colours (from --score).
+   Spacing between siblings is owned by the parent (gap); components never depend on
+   their parent for their own look, so they can be reordered or moved. */
+:root {
+  --paper: #101c2e; --ink: #efe6d2; --muted: #a7a493; --rule: #2c3b52; --accent: #c9a45c;
+  --serif-display: "Playfair Display", Georgia, serif;
+  --serif-text: "Source Serif 4", Georgia, serif;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23c9a45c'/%3E%3C/svg%3E");
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--paper); color: var(--ink); font: 17px/1.45 var(--serif-text); }
+img { display: block; max-width: 100%; }
+button, input, select, output { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* page ---------------------------------------------------------------------------- */
+.page { max-width: 1280px; margin: 0 auto; padding: 40px 24px 72px; display: flex; flex-direction: column; gap: 24px; }
+
+/* masthead ------------------------------------------------------------------------ */
+.masthead { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+            border-top: 3px double var(--accent); border-bottom: 1px solid var(--accent); padding: 22px 0 18px; }
+.masthead__title { margin: 0; font: 900 clamp(2.6rem, 7vw, 4.6rem)/1 var(--serif-display); }
+.masthead__count { margin: 0; font-size: .78rem; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); }
+
+/* filters row --------------------------------------------------------------------- */
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; gap: 12px 16px; margin: 0;
+           padding-bottom: 21px; }  /* old 20px + the 1px rule it replaced */
+.filters__reset { padding: 7px 4px; background: none; border: 0; color: var(--muted); font-style: italic;
+                  text-decoration: underline; cursor: pointer; }
+.filters__reset:hover { color: var(--ink); }
+.filters:not([data-active]) .filters__reset { display: none; }  /* only when a filter is set */
+.filters__reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* a single filter (label + control); works anywhere ------------------------------ */
+.filter { display: flex; flex-direction: column; gap: 4px; min-width: 138px; }
+.filter__label { font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.filter__control { appearance: none; -webkit-appearance: none; width: 100%; padding: 7px 30px 7px 10px; text-align: left;
+                   background: var(--paper) var(--chevron) no-repeat right 10px center; color: var(--ink);
+                   border: 1px solid var(--accent); border-radius: 3px; font-size: .92rem; cursor: pointer; }
+.filter__control:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* filter bar: on phones the filters fold under a "Filters" toggle (checkbox + label, no JS) */
+.filter-bar { display: flex; flex-direction: column; gap: 12px; }
+.filter-bar__switch { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.filter-bar__toggles { display: none; }   /* phones only */
+/* sort: a dropdown (popover menu) at the right end of the filters row. Picking an option sorts by it;
+   picking the same option again reverses. The active option and the toggle show the direction. */
+.sort { margin-left: auto; }
+.sort__toggle { anchor-name: --sort-toggle; min-width: 170px; }
+.sort__menu { position: fixed; position-anchor: --sort-toggle; inset: auto; top: anchor(bottom); right: anchor(right);
+              margin: 8px 0 0; padding: 6px; min-width: anchor-size(width); position-try-fallbacks: flip-inline;
+              color: var(--ink); background: var(--paper); border: 1px solid var(--accent); border-radius: 4px;
+              box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+.sort__menu:popover-open { display: flex; flex-direction: column; }
+.sort__btn { padding: 7px 10px; border: 0; border-radius: 3px; background: none; color: var(--ink); text-align: left;
+             font-size: .9rem; white-space: nowrap; cursor: pointer; }
+.sort__btn:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.sort__btn[aria-checked="true"] { color: var(--accent); }
+.sort__btn[aria-checked="true"][data-dir="desc"]::after { content: " \2193"; }
+.sort__btn[aria-checked="true"][data-dir="asc"]::after { content: " \2191"; }
+.sort__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 560px) {
+  /* plain italic text + filter icon (icons/filter.svg as a mask, so it takes the text colour) */
+  /* "Filters" and "Sort" toggles side by side: plain italic text + icon (icons/*.svg as a mask) */
+  .filter-bar__toggles { display: flex; justify-content: center; gap: 28px; }
+  .filter-bar__toggle { display: flex; align-items: center; gap: 6px;
+                        font-style: italic; color: var(--muted); cursor: pointer; user-select: none; }
+  .filter-bar__toggle::after { content: ""; width: 18px; height: 18px; background: currentColor;
+                               -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+  .filter-bar__toggle--filters { --icon: url("icons/filter.svg"); }
+  .filter-bar__toggle--sort { --icon: url("icons/sort.svg"); }
+  .filter-bar:has(#filters-open:checked) .filter-bar__toggle--filters,
+  .filter-bar:has(#sort-open:checked) .filter-bar__toggle--sort { color: var(--ink); }
+  .filter-bar:has(#filters-open:focus-visible) .filter-bar__toggle--filters,
+  .filter-bar:has(#sort-open:focus-visible) .filter-bar__toggle--sort { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* Filters opens the filter controls; Sort opens the Sort by row (below the filters when both are open) */
+  #filters-open:not(:checked) ~ .filters > :not(.sort) { display: none; }
+  #sort-open:not(:checked) ~ .filters > .sort { display: none; }
+  .filter-bar:not(:has(.filter-bar__switch:checked)) .filters { display: none; }
+  /* price full width; PATH + region on one line; beds + baths on one line */
+  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .filter { min-width: 0; }
+  .price-filter, .filters__reset, .sort { grid-column: 1 / -1; }
+  .sort { margin-left: 0; }
+  .sort__toggle { min-width: 0; }
+  .filters__reset { justify-self: start; }
+  .filters .price-filter__panel { width: calc(100vw - 32px); max-width: none; }
+  .page { padding-inline: 16px; }
+}
+
+/* price filter: toggle + popover panel (no JS for open/close) --------------------- */
+.price-filter__toggle { anchor-name: --price-toggle; }
+.price-filter__panel { position: fixed; position-anchor: --price-toggle; inset: auto;
+                       top: anchor(bottom); left: anchor(left); margin: 8px 0 0;
+                       position-try-fallbacks: flip-inline;
+                       width: 330px; max-width: calc(100vw - 32px); padding: 20px;
+                       color: var(--ink); background: var(--paper); border: 1px solid var(--accent); border-radius: 4px;
+                       box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+.price-filter__panel:popover-open { display: flex; flex-direction: column; gap: 6px; }
+.price-filter__hist { display: flex; align-items: flex-end; gap: 2px; height: 80px; padding: 0 9px; }
+.price-filter__bar { flex: 1; height: var(--h, 2%); background: var(--rule); border-radius: 1px 1px 0 0; }
+.price-filter__bar[data-on] { background: var(--accent); }
+.price-filter__range { position: relative; height: 18px;
+                       --lo: 0%; --hi: 100%;
+                       background: linear-gradient(90deg, var(--rule) var(--lo), var(--accent) var(--lo), var(--accent) var(--hi), var(--rule) var(--hi))
+                                   no-repeat 9px 7px / calc(100% - 18px) 3px; }
+.price-filter__thumb { position: absolute; inset: 0; width: 100%; height: 18px; margin: 0; background: none;
+                       pointer-events: none; -webkit-appearance: none; appearance: none; }
+.price-filter__thumb::-webkit-slider-runnable-track { background: none; height: 18px; }
+.price-filter__thumb::-moz-range-track { background: none; height: 18px; }
+.price-filter__thumb::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 18px; height: 18px;
+                       border-radius: 50%; background: var(--ink); border: 2px solid var(--accent); cursor: grab; }
+.price-filter__thumb::-moz-range-thumb { pointer-events: auto; width: 14px; height: 14px; border-radius: 50%;
+                       background: var(--ink); border: 2px solid var(--accent); cursor: grab; }
+.price-filter__thumb:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
+.price-filter__ends { display: flex; justify-content: space-between; color: var(--muted); font-size: .82rem; }
+.price-filter__values { display: flex; align-items: flex-end; gap: 8px; padding-top: 6px; }
+.price-filter__field { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.price-filter__dash { color: var(--muted); padding-bottom: 8px; }
+.price-filter__value { display: block; padding: 6px 10px; border: 1px solid var(--accent); border-radius: 3px; font-size: .9rem; }
+
+/* listings grid ------------------------------------------------------------------- */
+.listings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 24px; }
+@media (max-width: 760px) { .listings { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 460px) { .listings { grid-template-columns: 1fr; } }
+.listings__empty { grid-column: 1 / -1; margin: 0; color: var(--muted); }
+.listings:has(.card:not([hidden])) .listings__empty,
+.listings:not([data-loaded]) .listings__empty { display: none; }
+
+/* shared pieces (used by card + detail; no parent dependency) --------------------- */
+.tag { position: absolute; left: 8px; top: 8px; z-index: 1; max-width: calc(100% - 16px); padding: 2px 7px;
+       border: 1px solid rgba(255,255,255,.85); background: rgba(16,28,46,.55); color: #fff;
+       -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+       font: 600 .7rem/1.3 var(--serif-text); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tag:empty { display: none; }
+.tag--right { left: auto; right: 8px; }   /* e.g. bed/bath, top-right of the detail photo */
+.scores { display: flex; flex-wrap: wrap; gap: 4px; }
+/* score -> colour: 40 and below deep orange (hue 18), 100 green (hue 130) */
+.score { padding: 4px 7px; border-radius: 3px; color: #fff; font: 600 .72rem/1 var(--serif-text);
+         background: hsl(clamp(18, calc(18 + (var(--score, 40) - 40) * 1.8667), 130) 70% 42%);
+         box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.score::before { content: attr(data-label) ": "; }
+.score:empty { display: none; }
+.price { margin: 0; font: 700 1.35rem/1.2 var(--serif-display); }
+.price__per { margin-left: 2px; font: 400 .85rem var(--serif-text); color: var(--muted); }
+.beds { font-size: .9rem; white-space: nowrap; }
+.path-info { margin: 0; padding: 3px 9px; border: 1px solid var(--accent); border-radius: 3px; color: var(--accent); font-size: .8rem; }
+/* "<PATH logo> 0.7 mi from Journal Square" — logo, distance and station as one centred line */
+.path-info { display: flex; align-items: center; gap: 6px; }
+/* white PATH mark on the PATH sign blue (approximate; no official hex published) */
+.path-info__logo { flex: none; box-sizing: content-box; width: auto; height: 1.05em; padding: 2px 5px;
+                   background: #0b4ea2; border-radius: 2px; }
+.path-info__text { min-width: 0; }
+.path-info__far { white-space: nowrap; }   /* keep "0.4 mi" together */
+.path-info:not([data-near]) .path-info__near,
+.path-info[data-near] .path-info__far { display: none; }
+.path-info:has([data-slot="path_station"]:empty) { display: none; }
+/* photo strip: swipe / scroll everywhere; arrows from ::scroll-button where supported */
+.card__track, .detail__track { position: absolute; inset: 0; display: flex; overflow-x: auto; overscroll-behavior-x: contain;
+               scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; }
+.card__track::-webkit-scrollbar, .detail__track::-webkit-scrollbar { display: none; }
+.photo { flex: 0 0 100%; width: 100%; height: 100%; object-fit: cover; scroll-snap-align: start; }
+.card__track:empty::after, .detail__track:empty::after { content: "No photos"; margin: auto; color: var(--muted); }
+.card__track::scroll-button(*), .detail__track::scroll-button(*) {
+               position: absolute; position-anchor: --track; top: anchor(50%); translate: 0 -50%;
+               width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid var(--accent);
+               background: var(--paper); color: var(--accent); font-size: 16px; line-height: 26px; opacity: .92; cursor: pointer; }
+.card__track::scroll-button(left), .detail__track::scroll-button(left) { content: "‹" / "Previous photo"; left: calc(anchor(left) + 8px); }
+.card__track::scroll-button(right), .detail__track::scroll-button(right) { content: "›" / "Next photo"; right: calc(anchor(right) + 8px); }
+.card__track::scroll-button(*):disabled, .detail__track::scroll-button(*):disabled { opacity: 0; pointer-events: none; }
+.card__track, .detail__track { anchor-name: --track; }
+
+/* listing card -------------------------------------------------------------------- */
+.card { display: flex; flex-direction: column; gap: 10px; padding-top: 13px; min-width: 0; cursor: pointer;
+        color: inherit; text-decoration: none; }
+.card:hover .price { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.card__link { color: inherit; text-decoration: none; }     /* shareable ?id= link; a click opens the detail view */
+.card__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* PATH line (plain gold text, no box) + Directions box at its right */
+.card__pathline { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* the PATH text keeps at least ~13em; when the card is narrower, Directions drops below it */
+.card__pathline .path-info { flex: 1 1 13em; min-width: 0; padding: 0; border: 0; }
+.card__media { position: relative; aspect-ratio: 4 / 3; overflow: clip; background: var(--rule); anchor-scope: --track; }
+.card__scores { position: absolute; left: 8px; bottom: 8px; pointer-events: none; }
+.card__body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.card__priceline { align-self: stretch; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.card__addr { margin: 0; color: var(--muted); font-size: .9rem; }
+.card__addr:empty { display: none; }
+
+/* listing detail (native <dialog>) -------------------------------------------------- */
+html:has(.detail[open]) { overflow: hidden; }
+.detail { width: min(1180px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; overflow: auto;
+          color: var(--ink); background: var(--paper); border: 1px solid var(--accent); border-radius: 4px;
+          box-shadow: 0 24px 64px rgba(0,0,0,.55); }
+.detail { scrollbar-color: var(--accent) var(--paper); scrollbar-width: thin; }
+.detail::backdrop { background: rgba(5,10,18,.72); }
+.detail__close-form { position: absolute; top: 10px; right: 10px; z-index: 2; margin: 0; }
+.detail__close { width: 32px; height: 32px; padding: 0; border: 1px solid var(--accent); border-radius: 50%;
+                 background: var(--paper); color: var(--accent); font-size: 20px; line-height: 28px; cursor: pointer; }
+.detail__close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.detail__grid { display: grid; grid-template-columns: 7fr 3fr; gap: 28px; padding: 24px; }
+@media (max-width: 860px) { .detail__grid { grid-template-columns: 1fr; } .detail .detail__top { padding-right: 0; }
+  .detail__media .tag--right { right: 30px; } }  /* stacked: the close button sits on the photo's top-right; keep clear of it */
+/* side-by-side layout: the dialog itself never scrolls; only the right panel does when its text is long */
+@media (min-width: 861px) {
+  .detail { overflow: hidden; }
+  .detail .detail__side { max-height: calc(100dvh - 48px - 2px - 48px); overflow-y: auto; overscroll-behavior: contain;
+                          padding-right: 6px; margin-right: -6px;
+                          scrollbar-color: var(--accent) transparent; scrollbar-width: thin; }
+}
+.detail__main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.detail__media { position: relative; aspect-ratio: 16 / 10; overflow: clip; background: var(--rule); anchor-scope: --track; }
+/* one line, every item centred on the same axis */
+.detail__facts { --fact-h: 30px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* PATH box (sized to its text), then the Trust / Match scales */
+.detail__facts-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.detail__facts-row > *, .detail__facts .score { flex: none; box-sizing: border-box; height: var(--fact-h); margin: 0;
+                                                 display: block; align-content: center; line-height: 1.2; }
+.detail__facts .path-info { display: flex; flex: 0 1 auto; min-width: 0; height: auto; min-height: var(--fact-h); padding-block: 4px; }
+/* Trust | Match side by side. Each: name left + score right, and under them a scale of
+   10 thin bars, lit up to the score rounded to the nearest 10 (88 -> 9 of 10);
+   lit bars run half-gold -> gold, empty bars are dark boxes. */
+.meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.meter { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "label value" "bar bar";
+         align-items: baseline; gap: 5px 8px; margin: 0; }
+.meter:has(.meter__value:empty) { visibility: hidden; }
+.meter__label { grid-area: label; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.meter__value { grid-area: value; font: 600 .85rem/1 var(--serif-text); color: var(--ink); }
+.meter__bar { grid-area: bar; height: 14px;
+              --lit: calc(round(var(--score, 0) / 10) * 10%);
+              background: linear-gradient(90deg, transparent var(--lit), color-mix(in srgb, #000 45%, var(--paper)) 0),  /* empty: dark, slightly see-through look */
+                          linear-gradient(90deg, color-mix(in srgb, var(--accent) 50%, #000), var(--accent));
+              -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 3px), transparent 0 10%);
+              mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 3px), transparent 0 10%); }
+.detail__facts .path-info { padding-inline: 0; font-size: .8rem; border: 0; }  /* plain gold text here, no box */
+/* "Directions" box: walking route from that PATH station (Google Maps link) */
+.directions-link { display: inline-flex; align-items: center; gap: 6px; flex: none; margin-left: auto; padding: 4px 9px;
+                   border: 1px solid var(--accent); border-radius: 3px; color: var(--accent); font-size: .8rem;
+                   text-decoration: none; white-space: nowrap; }
+.directions-link:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.directions-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.directions-link:not([href]) { display: none; }
+.directions-link__icon { width: 15px; height: 15px; background: currentColor;
+                         -webkit-mask: url("icons/map-direction.svg") center / contain no-repeat;
+                         mask: url("icons/map-direction.svg") center / contain no-repeat; }
+.detail__side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* top of the side column: price box on the left, "View in <site>" on the right next to the close button */
+.detail__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding-right: 18px; }
+.detail__top .source-link { gap: 6px; padding: 4px 7px; font-size: .8rem; }
+.detail__top .source-link__logo { height: 14px; padding: 2px 5px; }
+.detail__top .source-link__logo[src$="zumper.svg"] { height: 19px; padding-block: 0; }
+.fact-box { display: block; align-content: center; margin: 0; padding: 6px 10px; border: 1px solid var(--accent);
+            border-radius: 3px; color: var(--ink); white-space: nowrap; }
+.detail__top .price { font: 600 1.2rem/1.2 var(--serif-text); color: var(--accent); padding: 0; border: 0; }  /* gold text, no box */
+.detail__top .price__per { margin-left: 1px; font-size: .85rem; }
+.detail__heading { display: flex; flex-direction: column; gap: 4px; }
+.detail__title { margin: 0; font: 700 1.3rem/1.2 var(--serif-display); }
+/* title + copy / share icons on one line; "Copied" note shows briefly after a click */
+.detail__title-row { display: flex; align-items: center; gap: 10px; }
+.detail__actions { display: flex; gap: 4px; flex: none; margin-left: auto; }  /* pinned to the row's right end */
+.detail__title-row .detail__title { flex: 1 1 auto; min-width: 0; }
+.detail__title-row .maps-link { flex: none; }
+.icon-btn { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+            border: 0; border-radius: 50%; background: none; color: var(--accent); cursor: pointer; }
+/* icon file (icons/*.svg, via --icon) used as a mask so it takes the button's colour */
+.icon-btn__icon { width: 17px; height: 17px; background: currentColor;
+                  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+.icon-btn__icon--copy  { --icon: url("icons/copy.svg"); }
+.icon-btn__icon--share { --icon: url("icons/share.svg"); }
+.icon-btn:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.icon-btn[data-copied]::after { content: "Copied"; position: absolute; top: calc(100% + 4px); left: 50%; translate: -50% 0;
+            padding: 2px 6px; border-radius: 3px; background: var(--accent); color: var(--paper);
+            font: 600 .7rem/1.3 var(--serif-text); white-space: nowrap; pointer-events: none; }
+.detail__address { margin: 0; color: var(--muted); font-size: .9rem; }
+/* city line with a "View in Google Maps" button at its right end */
+.detail__address-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.detail__address-row .detail__address { flex: 1 1 auto; min-width: 0; }
+.detail__address-row .detail__actions { flex: none; }
+.maps-link { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--accent);
+             border-radius: 3px; color: var(--accent); font-size: .78rem; text-decoration: none; white-space: nowrap; }
+.maps-link:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.maps-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.maps-link__icon { width: auto; height: 1.15em; }
+.maps-link:not([href]) { display: none; }
+.detail__section { display: flex; flex-direction: column; gap: 4px; }
+.detail__section:has(.detail__text:empty), .detail__section:has(.detail__flags:empty) { display: none; }
+.detail__label { margin: 0; font-size: .72rem; font-weight: 400; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.detail__text { margin: 0; font-size: .9rem; line-height: 1.5; }
+.detail__flags { margin: 0; padding-left: 0; list-style-position: inside; display: flex; flex-direction: column; gap: 4px; font-size: .88rem; }
+.source-link { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--accent);
+               border-radius: 3px; color: var(--accent); font-size: .85rem; text-decoration: none; white-space: nowrap; }
+/* the site logo sits on its own light chip so its real colours read on the dark theme */
+.source-link__logo { box-sizing: content-box; width: auto; height: 16px; padding: 3px 6px; border-radius: 2px; background: var(--ink); }
+.source-link__logo[src$="zumper.svg"] { height: 22px; padding-block: 0; }  /* its file has built-in padding */
+.source-link:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.source-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* thumbnail strip under the dialog photo: 10 visible, arrows page through, a click
+   jumps the main photo to it (plain #photo-N links); the current one is outlined */
+.thumbs { position: relative; anchor-scope: --thumbs; }
+.thumbs__track { anchor-name: --thumbs; display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain;
+                 scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; scroll-target-group: auto; gap: 6px; }
+.thumbs__track::-webkit-scrollbar { display: none; }
+.thumbs__item { flex: 0 0 calc((100% - 9 * 6px) / 10); aspect-ratio: 4 / 3; scroll-snap-align: start;
+                outline: 2px solid transparent; outline-offset: -2px; opacity: .7; transition: opacity .15s; }
+.thumbs__item:hover, .thumbs__item:target-current { opacity: 1; }
+.thumbs__item:target-current { outline-color: var(--accent); }
+.thumbs__item:focus-visible { outline-color: var(--ink); opacity: 1; }
+.thumbs__img { width: 100%; height: 100%; object-fit: cover; background: var(--rule); }
+.thumbs__track::scroll-button(*) { position: absolute; position-anchor: --thumbs; top: anchor(50%); translate: 0 -50%;
+                 width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid var(--accent);
+                 background: var(--paper); color: var(--accent); font-size: 12px; line-height: 18px; opacity: .92; cursor: pointer; }
+.thumbs__track::scroll-button(left)  { content: "‹" / "Previous photos"; left: calc(anchor(left) + 4px); }
+.thumbs__track::scroll-button(right) { content: "›" / "More photos"; right: calc(anchor(right) + 4px); }
+.thumbs__track::scroll-button(*):disabled { opacity: 0; pointer-events: none; }
+.thumbs:not(:has(.thumbs__item + .thumbs__item)) { display: none; }  /* 0 or 1 photo: no strip */
+
+/* phones: the detail view shows just the photo, no thumbnail strip */
+@media (max-width: 560px) { .detail .thumbs { display: none; } }
+
+/* desktop: larger photo tags (building name + bed/bath); phones keep the base size */
+@media (min-width: 561px) {
+  .tag { top: 10px; left: 10px; padding: 3px 9px; font-size: .82rem; }
+  .tag--right { left: auto; right: 10px; }
+}
+
+/* mid widths: slightly narrower filter boxes so Sort by stays on the filters row */
+@media (min-width: 561px) and (max-width: 1100px) {
+  .filters { column-gap: 12px; }
+  .filter { min-width: 118px; }
+  .sort__toggle { min-width: 150px; }
+}
+
+/* navbar (all pages) ---------------------------------------------------------------- */
+.navbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 24px;
+          padding: 12px 24px; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.navbar__brand { font: 700 1.1rem/1.2 var(--serif-display); color: var(--ink); text-decoration: none; }
+.navbar__link { color: var(--muted); font-size: .9rem; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
+.navbar__link:hover, .navbar__brand:hover { color: var(--accent); }
+.navbar__link[aria-current="page"] { color: var(--accent); }
+.navbar a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 560px) { .navbar { padding: 10px 16px; gap: 16px; } }
+
+/* neighborhood link in the detail view */
+.detail__link { color: var(--accent); }
+.detail__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* map page --------------------------------------------------------------------------- */
+[data-page="map"] { overflow: hidden; }
+.map-page { position: relative; height: calc(100dvh - 49px); }
+.map { position: absolute; inset: 0; background: var(--paper); }
+.maplibregl-ctrl-group { background: var(--paper); border: 1px solid var(--rule); }
+.maplibregl-ctrl-group button + button { border-top-color: var(--rule); }
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(.75) sepia(1) saturate(2) hue-rotate(5deg); }
+.maplibregl-ctrl-attrib { background: rgba(16,28,46,.8) !important; color: var(--muted); }
+.maplibregl-ctrl-attrib a { color: var(--accent); }
+/* map page: the detail view is a floating card over the map (phone layout inside).
+   Desktop: right side, full height. Phones: bottom 60%, map stays visible above. */
+[data-page="map"] .detail { position: fixed; inset: calc(49px + 16px) 16px 16px auto; z-index: 1000; margin: 0;
+                            width: min(420px, calc(100vw - 32px)); height: auto; max-height: none; overflow: hidden;
+                            padding: 0; border: 1px solid var(--accent); border-radius: 14px;
+                            box-shadow: 0 18px 48px rgba(0,0,0,.6), 0 0 0 4px rgba(201,164,92,.08); }
+[data-page="map"] .detail[open] { display: flex; flex-direction: column; }
+/* the card's content scrolls inside the rounded frame (no scrollbar past the corners) */
+[data-page="map"] .detail__grid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+                                  grid-template-columns: 1fr; align-content: start; gap: 18px; padding: 0 0 20px;
+                                  scrollbar-width: thin; scrollbar-color: var(--accent) transparent; }
+[data-page="map"] .detail__main { gap: 0; }
+[data-page="map"] .detail__media { aspect-ratio: 16 / 10; border-radius: 13px 13px 0 0; }
+[data-page="map"] .detail .detail__side { max-height: none; overflow: visible; padding: 0 20px; margin: 0; }
+[data-page="map"] .detail .thumbs { display: none; }
+[data-page="map"] .detail .detail__top { padding-right: 0; }
+[data-page="map"] .detail__media .tag--right { right: 52px; }
+[data-page="map"] .detail__close-form { top: 10px; right: 10px; }
+@media (max-width: 560px) {
+  [data-page="map"] .detail { inset: auto 12px 12px 12px; width: auto; height: calc((100dvh - 49px) * .6 - 12px); }
+}
+
+/* neighborhood article --------------------------------------------------------------- */
+.article { max-width: 760px; margin: 0 auto; padding: 40px 24px 80px; display: flex; flex-direction: column; gap: 28px; }
+.article__head { display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--accent); padding-bottom: 20px; }
+.article__kicker { margin: 0; font-size: .78rem; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); }
+.article__title { margin: 0; font: 900 clamp(2rem, 5vw, 3rem)/1.05 var(--serif-display); }
+.article__lede { margin: 0; color: var(--muted); }
+.article p, .article li { line-height: 1.6; }
+.article a { color: var(--accent); }
+/* article layout: the article is centred on the page; the contents float as a card in
+   the empty left margin and stay in view while scrolling (sticky) */
+.article-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 760px) minmax(0, 1fr); column-gap: 40px; padding: 0 24px; }
+.article-layout .article { grid-column: 2; grid-row: 1; margin: 0; padding-inline: 0; }
+.toc { grid-column: 1; grid-row: 1; justify-self: end; position: sticky; top: 80px; align-self: start;
+       width: 190px; max-height: calc(100dvh - 100px); overflow-y: auto; scrollbar-width: none;
+       margin-top: 40px; padding: 16px 12px; display: flex; flex-direction: column; gap: 10px;
+       background: color-mix(in srgb, var(--ink) 4%, var(--paper)); border: 1px solid var(--rule); border-radius: 12px;
+       box-shadow: 0 10px 28px rgba(0,0,0,.35); }
+.toc__title { margin: 0 4px; padding-bottom: 10px; border-bottom: 1px solid var(--rule);
+              font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.toc__list, .toc__sub { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.toc__list { gap: 2px; scroll-target-group: auto; }   /* lets CSS know which section is on screen */
+.toc a { display: block; padding: 5px 10px; border-left: 2px solid transparent; border-radius: 0 6px 6px 0;
+         color: var(--muted); font-size: .88rem; line-height: 1.35; text-decoration: none; }
+.toc a:hover { color: var(--ink); }
+/* the section on screen: gold bar + soft gold fill */
+.toc a:target-current { color: var(--accent); border-left-color: var(--accent);
+                        background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.toc__sub { display: none; padding-left: 12px; margin: 2px 0 4px; }
+.toc__sub a { font-size: .8rem; padding-block: 3px; }
+/* a region's subsections show only while that region (or one of its subsections) is on screen */
+.toc__item:has(a:target-current) > .toc__sub { display: flex; }
+.toc__item:has(.toc__sub a:target-current) > a { color: var(--accent); }
+/* not enough margin for the card: the contents sit above the article instead */
+@media (max-width: 1300px) {
+  .article-layout { grid-template-columns: minmax(0, 760px); justify-content: center; padding: 0 16px; }
+  .article-layout .article, .toc { grid-column: 1; }
+  .toc { grid-row: 1; position: static; justify-self: stretch; width: auto; max-height: none; margin-top: 24px; box-shadow: none; }
+  .article-layout .article { grid-row: 2; }
+  .toc__list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+  .toc__sub { display: none !important; }
+}
+.hood { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 64px; }
+.hood__title { margin: 0; font: 700 1.6rem/1.2 var(--serif-display); }
+.hood__title a, .hood__sub a { color: inherit; text-decoration: none; }
+.hood__title a:hover, .hood__sub a:hover { color: var(--accent); }
+.hood__title a::after, .hood__sub a::after { content: " #"; color: var(--rule); font-weight: 400; }
+.hood__title a:hover::after, .hood__sub a:hover::after { color: var(--accent); }
+.hood__sub { margin: 6px 0 0; font: 600 .78rem/1.3 var(--serif-text); letter-spacing: .12em; text-transform: uppercase; color: var(--accent);
+             scroll-margin-top: 64px; }
+.hood p, .hood ul { margin: 0; }
+.stat-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.stat-table th, .stat-table td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: left; }
+.stat-table th { font-weight: 600; color: var(--muted); font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; }
+.stat-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.note { color: var(--muted); font-size: .85rem; }
+
+/* in-page jumps (/neighborhood/#...) land below the sticky navbar */
+.article [id] { scroll-margin-top: 72px; }
+
+/* Scrolling panels: no scrollbar; a soft fade at the top/bottom edge shows there's more
+   that way. The fade tracks the scroll position (scroll-driven animation), so the top
+   edge is crisp until you scroll and the bottom edge is crisp once you reach the end. */
+@property --fade-top    { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes scroll-fade {
+  0%   { --fade-top: 0px;  --fade-bottom: 56px; }
+  8%   { --fade-top: 56px; }
+  92%  { --fade-bottom: 56px; }
+  100% { --fade-top: 56px; --fade-bottom: 0px; }
+}
+.detail .detail__side, [data-page="map"] .detail__grid, .detail__grid {
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%);
+  animation: scroll-fade linear both;
+  animation-timeline: scroll(self);
+}
+.detail .detail__side::-webkit-scrollbar, .detail__grid::-webkit-scrollbar { display: none; }
+/* stacked layout (phones / narrow windows): the content scrolls inside the dialog frame,
+   so the fade never touches the dialog's border */
+@media (max-width: 860px) {
+  .detail[open] { display: flex; flex-direction: column; overflow: hidden; }
+  .detail__grid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+}
+/* desktop home dialog: only the right column scrolls; the grid itself never does */
+@media (min-width: 861px) {
+  [data-page="list"] .detail__grid { -webkit-mask-image: none; mask-image: none; animation: none; }
+}
+
+/* map page: the filters float as a row over the top-left of the map */
+.map-filters { position: absolute; top: 12px; left: 12px; z-index: 600; max-width: calc(100% - 24px);
+               padding: 10px 12px; background: color-mix(in srgb, var(--paper) 92%, transparent);
+               -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+               border: 1px solid var(--accent); border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,.45); }
+.map-filters .filters { flex-wrap: nowrap; justify-content: flex-start; align-items: center; gap: 8px; padding: 0; }
+.map-filters .filter { min-width: 0; }
+.map-filters .filter__control { padding-block: 6px; font-size: .85rem; }
+/* labels stay for screen readers; the controls' own text ("All stations", ...) names them on screen */
+.map-filters .filter__label:not(.price-filter__field .filter__label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.map-filters .filters__reset { padding: 4px; white-space: nowrap; }
+@media (max-width: 560px) {
+  .map-filters { left: 8px; right: 8px; top: 8px; max-width: none; padding: 8px; }
+  .map-filters .filters { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .map-filters .filter { flex: 0 0 auto; }
+}
+/* MapLibre sets its container to position:relative; keep the map filling the page so the
+   listing-count badge stays over it */
+.map.maplibregl-map { position: absolute; inset: 0; }
+.map-page__status { position: absolute; left: 12px; bottom: 26px; z-index: 500; margin: 0; padding: 4px 10px;
+                    background: var(--paper); border: 1px solid var(--accent); border-radius: 3px;
+                    color: var(--accent); font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; }
+/* map filters: no outer box, just the controls floating over the map */
+.map-filters { padding: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; box-shadow: none; }
+.map-filters .filter__control { box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.map-filters .filters__reset { padding: 6px 10px; border-radius: 3px; background: var(--paper); box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+
+/* PATH station marker: PATH-blue badge with the white PATH logo and a pointer, name on hover */
+.path-marker { position: relative; display: grid; place-items: center; width: 40px; height: 28px; margin-bottom: 7px;
+               background: #0b4ea2; border: 2px solid #fff; border-radius: 7px; box-shadow: 0 3px 10px rgba(0,0,0,.55);
+               cursor: default; z-index: 1; }
+.path-marker::after { content: ""; position: absolute; left: 50%; bottom: -8px; translate: -50% 0;
+                      border: 6px solid transparent; border-top: 7px solid #fff; border-bottom: 0; }
+.path-marker__logo { width: 28px; height: auto; }
+.path-marker__name { position: absolute; bottom: calc(100% + 6px); left: 50%; translate: -50% 0; padding: 2px 7px;
+                     background: var(--paper); border: 1px solid var(--rule); border-radius: 3px; color: var(--ink);
+                     font-size: .75rem; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.path-marker:hover .path-marker__name { opacity: 1; }

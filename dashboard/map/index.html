@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Map · The Property Registry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&amp;display=swap" />
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body data-page="map">
+  <nav class="navbar" aria-label="Site">
+    <a class="navbar__brand" href="/">The Property Registry</a>
+    <a class="navbar__link" href="/map/" aria-current="page">Map</a>
+    <a class="navbar__link" href="/neighborhood/">Neighborhoods</a>
+  </nav>
+  <main class="map-page">
+    <div class="map" id="map" role="region" aria-label="Map of listings"></div>
+    <div class="map-filters">
+    <form class="filters" aria-label="Filter listings" data-role="filters">
+      <div class="filter price-filter">
+        <span class="filter__label" id="price-label">Price</span>
+        <button type="button" class="filter__control price-filter__toggle" popovertarget="price-panel"
+                aria-describedby="price-label"><output data-bind="price-summary">Any price</output></button>
+        <div class="price-filter__panel" id="price-panel" popover aria-label="Price range">
+          <div class="price-filter__hist" data-bind="price-hist" aria-hidden="true"></div>
+          <div class="price-filter__range">
+            <input class="price-filter__thumb" type="range" name="pmin" min="0" max="5000" step="25" value="0" aria-label="Minimum price" />
+            <input class="price-filter__thumb" type="range" name="pmax" min="0" max="5000" step="25" value="5000" aria-label="Maximum price" />
+          </div>
+          <div class="price-filter__ends"><span>$0</span><output data-bind="price-top"></output></div>
+          <div class="price-filter__values">
+            <div class="price-filter__field"><span class="filter__label">Min</span><output class="price-filter__value" data-bind="price-min">No min</output></div>
+            <span class="price-filter__dash" aria-hidden="true">&ndash;</span>
+            <div class="price-filter__field"><span class="filter__label">Max</span><output class="price-filter__value" data-bind="price-max">No max</output></div>
+          </div>
+        </div>
+      </div>
+      <div class="filter">
+        <label class="filter__label" for="f-station">Nearest PATH</label>
+        <select class="filter__control" id="f-station" name="station">
+          <option value="">All stations</option>
+          <option>Journal Square</option>
+          <option>Grove Street</option>
+          <option>Newport</option>
+          <option>Hoboken</option>
+        </select>
+      </div>
+      <div class="filter">
+        <label class="filter__label" for="f-region">Neighborhood</label>
+        <select class="filter__control" id="f-region" name="region" data-options="region">
+          <option value="">All neighborhoods</option>
+        </select>
+      </div>
+      <div class="filter">
+        <label class="filter__label" for="f-beds">Bedrooms</label>
+        <select class="filter__control" id="f-beds" name="beds" data-options="beds">
+          <option value="">Any beds</option>
+        </select>
+      </div>
+      <div class="filter">
+        <label class="filter__label" for="f-baths">Bathrooms</label>
+        <select class="filter__control" id="f-baths" name="baths" data-options="baths">
+          <option value="">Any baths</option>
+        </select>
+      </div>
+      <button type="reset" class="filters__reset">Clear filters</button>
+    </form>
+    </div>
+    <p class="map-page__status"><output data-bind="count">Loading&hellip;</output></p>
+  </main>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="/registry.js"></script>
+</body>
+</html>

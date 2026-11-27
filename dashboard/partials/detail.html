@@ -1,0 +1,75 @@
+<!-- Listing detail view, shared by / and /map/ (registry.js loads it into the page). -->
+  <dialog class="detail" id="detail" closedby="any" aria-labelledby="detail-title">
+    <form class="detail__close-form" method="dialog">
+      <button class="detail__close" aria-label="Close">&times;</button>
+    </form>
+    <div class="detail__grid">
+      <section class="detail__main" aria-label="Photos">
+        <div class="detail__media">
+          <div class="detail__track" data-slot="photos" data-anchor="photo" aria-label="Photos"></div>
+          <span class="tag" data-slot="building_name"></span>
+          <span class="tag tag--right"><span data-slot="bedrooms"></span> bd / <span data-slot="bathrooms"></span> ba</span>
+        </div>
+        <nav class="thumbs" aria-label="All photos">
+          <div class="thumbs__track" data-slot="thumbs"></div>
+        </nav>
+      </section>
+      <aside class="detail__side">
+        <div class="detail__top">
+          <p class="price fact-box"><span data-slot="price"></span><span class="price__per">/mo</span></p>
+          <a class="source-link" data-slot="url" target="_blank" rel="noopener">View in <img class="source-link__logo" data-slot="source_logo" alt="" /></a>
+        </div>
+        <header class="detail__heading">
+          <div class="detail__title-row">
+            <h2 class="detail__title" id="detail-title" data-slot="street"></h2>
+            <a class="maps-link" data-slot="maps" target="_blank" rel="noopener">View in Maps<img class="maps-link__icon" src="/icons/google-maps.svg" alt="" width="12" height="17" /></a>
+          </div>
+          <div class="detail__address-row">
+            <p class="detail__address" data-slot="locality"></p>
+            <div class="detail__actions">
+              <button type="button" class="icon-btn" data-action="copy-address" aria-label="Copy address" title="Copy address">
+                <span class="icon-btn__icon icon-btn__icon--copy" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="icon-btn" data-action="share-link" aria-label="Copy link to this listing" title="Copy link to this listing">
+                <span class="icon-btn__icon icon-btn__icon--share" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+        </header>
+        <div class="detail__facts">
+          <div class="meters">
+            <p class="meter" data-slot="legit_score"><span class="meter__label">Trust</span><span class="meter__bar"></span><span class="meter__value" data-value></span></p>
+            <p class="meter" data-slot="fit_score"><span class="meter__label">Match</span><span class="meter__bar"></span><span class="meter__value" data-value></span></p>
+          </div>
+          <div class="detail__facts-row">
+            <p class="path-info" data-slot="path"><img class="path-info__logo" src="/icons/Path_logo.png" alt="PATH" width="200" height="106" /><span class="path-info__text"><span class="path-info__near">Next to </span><span data-slot="path_station"></span><span class="path-info__far"> <span data-slot="path_miles"></span> mi</span></span></p>
+            <a class="directions-link" data-slot="walk_url" target="_blank" rel="noopener">Directions<span class="directions-link__icon" aria-hidden="true"></span></a>
+          </div>
+        </div>
+        <section class="detail__section">
+          <h3 class="detail__label">Neighborhood</h3>
+          <p class="detail__text"><a class="detail__link" data-slot="region_link"></a></p>
+        </section>
+        <section class="detail__section">
+          <h3 class="detail__label">Verdict</h3>
+          <p class="detail__text" data-slot="verdict_summary"></p>
+        </section>
+        <section class="detail__section">
+          <h3 class="detail__label">Low Trust</h3>
+          <p class="detail__text" data-slot="trust_reason"></p>
+        </section>
+        <section class="detail__section">
+          <h3 class="detail__label">Low Match</h3>
+          <p class="detail__text" data-slot="match_reason"></p>
+        </section>
+        <section class="detail__section">
+          <h3 class="detail__label">Recommendation</h3>
+          <p class="detail__text" data-slot="recommendation"></p>
+        </section>
+        <section class="detail__section">
+          <h3 class="detail__label">Red flags</h3>
+          <ul class="detail__flags" data-slot="red_flags"></ul>
+        </section>
+      </aside>
+    </div>
+  </dialog>

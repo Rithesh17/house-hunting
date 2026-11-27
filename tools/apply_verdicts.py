@@ -39,6 +39,7 @@ ENRICH_FIELDS = {
     "housing_type": str,
     "area": str,
     "neighborhood": str,
+    "building_name": str,
     "address": str,
     "lat": float,
     "lng": float,
@@ -93,6 +94,10 @@ def main() -> None:
             print(f"  skip {pid} (not in DB)")
             continue
         db.save_verdict(conn, pid, v)
+        # Optional one-line reasons, given when Trust / Match is below 70 (shown in the detail view).
+        for key in ("trust_reason", "match_reason"):
+            if key in v:
+                conn.execute(f"UPDATE listings SET {key}=? WHERE id=?", (v[key] or None, pid))
         # Stage-1 semantic detail entry: trust the subagent's corrected fields.
         enrich = dict(v.get("enrich") or {})
         # Back-compat: a top-level room_type / sqft_estimate folds into enrich.

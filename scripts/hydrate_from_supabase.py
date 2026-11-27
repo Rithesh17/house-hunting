@@ -144,6 +144,8 @@ def _primary_row(c: dict) -> dict:
         "is_1br1ba": 1 if c.get("room_type") == "1br" else 0,
         "verdict_summary": c.get("verdict_summary"),
         "recommendation": c.get("recommendation"),
+        "trust_reason": c.get("trust_reason"),
+        "match_reason": c.get("match_reason"),
         "first_seen_at": c.get("first_seen_at"),
         "detail_fetched_at": c.get("first_seen_at") or db.now(),  # skip re-fetch
         "vetted_at": db.now() if vetted else None,                # skip re-vet
@@ -226,11 +228,14 @@ def _reconcile(conn, c: dict, new_status: str) -> None:
         "reply_email": c.get("reply_email"),
         "contact_name": c.get("contact_name"),
         "contact_details": c.get("contact_details"),
+        "building_name": c.get("building_name"),
         "legit_score": c.get("legit_score"),
         "legit_label": c.get("legit_label"),
         "red_flags": _json_str(rf) if rf not in (None, [], "") else None,
         "verdict_summary": c.get("verdict_summary"),
         "recommendation": c.get("recommendation"),
+        "trust_reason": c.get("trust_reason"),
+        "match_reason": c.get("match_reason"),
     }
     set_parts = ["status=?"] + [f"{k}=COALESCE(?,{k})" for k in vals]
     conn.execute(f"UPDATE listings SET {', '.join(set_parts)} WHERE id=?",

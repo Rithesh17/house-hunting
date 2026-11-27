@@ -112,7 +112,8 @@ CREATE TABLE IF NOT EXISTS blocklist (
 # Columns added after the original schema shipped; ALTER them onto older DBs.
 _ADDED_COLUMNS = {"dre_number": "TEXT", "verification": "TEXT", "source_extra": "TEXT",
                   "reply_email": "TEXT", "contact_fetched_at": "TEXT", "contact_name": "TEXT",
-                  "contact_details": "TEXT"}
+                  "contact_details": "TEXT", "building_name": "TEXT",
+                  "trust_reason": "TEXT", "match_reason": "TEXT"}
 
 
 def migrate(conn: sqlite3.Connection) -> None:

@@ -599,7 +599,7 @@ placeholder), `price` (the real MONTHLY number; normalize any weekly/nightly quo
 `bedrooms`, `bathrooms`, `room_type` (`studio`/`1br`/`2br_plus`), `housing_type`,
 `sqft` (estimate from photos if absent), `address`, `neighborhood`. `apply_verdicts.py`
 writes these as the canonical row. Allowed keys: title, price, bedrooms, bathrooms,
-sqft, room_type, housing_type, area, neighborhood, address, lat, lng. Fill every key
+sqft, room_type, housing_type, area, neighborhood, address, lat, lng, building_name (building/brand name only, e.g. \"Newport Rentals\", when the unit has one beyond its address; omit otherwise). Fill every key
 you can determine; simply omit one you genuinely cannot (e.g. an undisclosed
 address — that is FINE, **a missing/undisclosed address is NOT a reject reason** on
 its own; keep the listing and leave `address` unset. Many legit posts (in-law units,
