@@ -78,7 +78,7 @@ def short_address(addr: str | None) -> str | None:
     city = parts[1] if len(parts) > 1 else ""
     if re.fullmatch(r"[A-Z]{2}(\s+\d{5})?", city):
         city = ""
-    if re.match(r"(apt|unit|#|fl|floor|ste|suite)", city, re.I):
+    if re.match(r"(apt|unit|#|fl|floor|ste|suite)\b", city, re.I):
         city = parts[2] if len(parts) > 2 else ""
     return ", ".join(x for x in (street, city) if x) or None
 
@@ -90,7 +90,7 @@ def split_address(addr: str | None) -> tuple[str | None, str | None]:
     parts = [p.strip() for p in addr.split(",") if p.strip()]
     street = re.sub(r"\s+#\s*[\w-]+$", "", _UNIT_RE.sub("", parts[0])).strip() or None
     rest = parts[1:]
-    if rest and re.match(r"(apt|unit|#|fl|floor|ste|suite)", rest[0], re.I):
+    if rest and re.match(r"(apt|unit|#|fl|floor|ste|suite)\b", rest[0], re.I):
         rest = rest[1:]
     return street, ", ".join(rest) or None
 

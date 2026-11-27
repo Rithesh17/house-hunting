@@ -495,14 +495,7 @@ html:has(.detail[open]) { overflow: hidden; }
 .map-filters .filter__control { box-shadow: 0 4px 14px rgba(0,0,0,.45); }
 .map-filters .filters__reset { padding: 6px 10px; border-radius: 3px; background: var(--paper); box-shadow: 0 4px 14px rgba(0,0,0,.45); }
 
-/* PATH station marker: PATH-blue badge with the white PATH logo and a pointer, name on hover */
-.path-marker { position: relative; display: grid; place-items: center; width: 40px; height: 28px; margin-bottom: 7px;
-               background: #0b4ea2; border: 2px solid #fff; border-radius: 7px; box-shadow: 0 3px 10px rgba(0,0,0,.55);
-               cursor: default; z-index: 1; }
-.path-marker::after { content: ""; position: absolute; left: 50%; bottom: -8px; translate: -50% 0;
-                      border: 6px solid transparent; border-top: 7px solid #fff; border-bottom: 0; }
-.path-marker__logo { width: 28px; height: auto; }
-.path-marker__name { position: absolute; bottom: calc(100% + 6px); left: 50%; translate: -50% 0; padding: 2px 7px;
-                     background: var(--paper); border: 1px solid var(--rule); border-radius: 3px; color: var(--ink);
-                     font-size: .75rem; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s; }
-.path-marker:hover .path-marker__name { opacity: 1; }
+/* PATH station hover label (MapLibre popup) */
+.station-tip .maplibregl-popup-content { padding: 3px 8px; background: var(--paper); border: 1px solid var(--rule);
+                                         border-radius: 3px; color: var(--ink); font: .75rem var(--serif-text); box-shadow: none; }
+.station-tip .maplibregl-popup-tip { display: none; }

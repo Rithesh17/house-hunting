@@ -175,6 +175,7 @@ function apply() {
   bind("price-max", hi < top ? money(hi) : "No max");
   bind("price-summary", lo > 0 && hi < top ? `${k(lo)} – ${k(hi)}` : lo > 0 ? `From ${k(lo)}` : hi < top ? `Up to ${k(hi)}` : "Any price");
   form.toggleAttribute("data-active", ["station", "region", "beds", "baths"].some(n => f[n]) || lo > 0 || hi < top);
+  saveFilters();
   const noun = PAGE === "map" ? "listings" : "entries on record";
   bind("count", shown.length === ROWS.length ? `${ROWS.length} ${noun}` : `${shown.length} of ${ROWS.length} ${noun}`);
 }
@@ -191,6 +192,24 @@ function initFilters(rows) {
   bind("price-top", k(top));
   form.addEventListener("input", apply);
   form.addEventListener("reset", () => setTimeout(apply));
+  restoreFilters();
+}
+
+// The same filters carry between the home page and the map (saved in this browser).
+const FILTER_KEY = "registry.filters";
+function saveFilters() {
+  try { localStorage.setItem(FILTER_KEY, JSON.stringify(Object.fromEntries(new FormData(form)))); } catch {}
+}
+function restoreFilters() {
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(FILTER_KEY) || "null"); } catch {}
+  if (!saved) return;
+  for (const [name, value] of Object.entries(saved)) {
+    const el = form.elements[name];
+    if (!el) continue;
+    if (el.tagName === "SELECT" && ![...el.options].some(o => o.value === value)) continue;
+    el.value = el.type === "range" ? Math.min(+value, +el.max) : value;
+  }
 }
 
 // Sort: first click on a key sorts high -> low (distance: near -> far); clicking it again reverses.
@@ -262,13 +281,20 @@ function initMap(rows) {
       map.on("mouseenter", l, () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", l, () => { map.getCanvas().style.cursor = ""; });
     }
-    // PATH stations: blue badge with the PATH logo (icons/Path_logo.png), name on hover
-    fetch("/path-stations.json").then(r => r.json()).then(stations => stations.forEach(s => {
-      const el = Object.assign(document.createElement("div"), { className: "path-marker", title: `${s.name} PATH station` });
-      el.append(Object.assign(new Image(), { src: "/icons/Path_logo.png", alt: `${s.name} PATH`, className: "path-marker__logo" }),
-                Object.assign(document.createElement("span"), { className: "path-marker__name", textContent: s.name }));
-      new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([s.lng, s.lat]).addTo(map);
-    }));
+    // PATH stations: a map layer (locked to the exact coordinates at every zoom) using
+    // icons/path-station.svg, whose pointer tip sits on the station; name on hover.
+    const station = Object.assign(new Image(88, 74), { src: "/icons/path-station.svg" });
+    await station.decode();
+    map.addImage("path-station", station, { pixelRatio: 2 });
+    const stations = await fetch("/path-stations.json").then(r => r.json());
+    map.addSource("stations", { type: "geojson", data: { type: "FeatureCollection", features: stations.map(s =>
+      ({ type: "Feature", properties: { name: s.name }, geometry: { type: "Point", coordinates: [s.lng, s.lat] } })) } });
+    map.addLayer({ id: "stations", type: "symbol", source: "stations",
+      layout: { "icon-image": "path-station", "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-ignore-placement": true } });
+    const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: [0, -38], className: "station-tip" });
+    map.on("mouseenter", "stations", e => tip.setLngLat(e.features[0].geometry.coordinates)
+      .setText(`${e.features[0].properties.name} PATH station`).addTo(map));
+    map.on("mouseleave", "stations", () => tip.remove());
     if (placed.length) {
       const b = new maplibregl.LngLatBounds();
       placed.forEach(d => b.extend([d.lng, d.lat]));
