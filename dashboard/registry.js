@@ -290,7 +290,7 @@ function initMap(rows) {
   const gold = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#c9a45c";
   const navy = getComputedStyle(document.documentElement).getPropertyValue("--paper").trim() || "#101c2e";
   const placed = rows.filter(d => d.lat != null && d.lng != null);
-  map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/dark",
+  map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/liberty",
                              center: [-74.045, 40.727], zoom: 12.5, attributionControl: { compact: true } });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
   map.on("load", async () => {
