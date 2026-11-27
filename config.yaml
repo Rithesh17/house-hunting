@@ -13,7 +13,7 @@ max_price: 2000          # hard cap, $/month
 min_bathrooms: 1
 
 # Target areas — used only to LABEL listings during discovery
-# (fetch_listings.assign_area) and to order the vetting batches (tools/batches.py).
+# (fetch_listings.assign_area) and to order the vetting batches (scripts/vet/batches.py).
 # `weight` NO LONGER affects ranking: every SF area is now a level field ranked by
 # match; only UNSAFE areas (see `unsafe:` below) are deprioritized. `match` =
 # lowercase substrings tested against each listing's Craigslist location text.
@@ -56,7 +56,7 @@ include_unspecified_sf: true
 unspecified_area_name: "(unspecified SF)"
 
 # --------------------------------------------------------------------------
-# AREA MODEL (scripts/geo.py) — FLAT: every SF area is a level field ranked by
+# AREA MODEL (scripts/lib/geo.py) — FLAT: every SF area is a level field ranked by
 # match; only UNSAFE areas are deprioritized (sunk to the bottom, badged "unsafe
 # area", and excluded from Featured + Telegram alerts). There is no favorite/
 # preferred weighting and no proximity-to-work ordering.

@@ -29,7 +29,7 @@ safety tier ignores it). Earlier profiles: `menlo_park` (2026-11-06), `sf` (lega
   area model (same three tiers, same ranking + MATCH discount), its towns. The
   user's UNIT criteria (1BR/1BA + whole 2+ bed top, studio fallback, long-term,
   full private kitchen/bath, shared-room gate, scam rubric) apply everywhere.
-- Non-legacy runs add **`tools/locate.py`** (reverse-geocodes every row's coords to
+- Non-legacy runs add **`scripts/fetch/locate.py`** (reverse-geocodes every row's coords to
   its REAL town → `area`) — refresh.py runs it; run it yourself after hand-inserting
   Zillow/Apartments/Zumper rows. The owner/parcel check is neutral outside SF.
 - A **new region's first run has no posted-date cutoff** — walk ALL current results
@@ -71,7 +71,7 @@ requests is precisely what got the IP bot-flagged; the same risk applies everywh
   blocker (throttle, captcha, "flagged for removal", empty page, moved element) STOP,
   screenshot, diagnose from the picture, and decide the next single action by hand —
   never retry blindly in a loop.
-- **Compose the primitives yourself, one call per step.** `scripts/fetch_cl_contacts.py`
+- **Compose the primitives yourself, one call per step.** `scripts/fetch/fetch_cl_contacts.py`
   is now a PRIMITIVES-ONLY module (`navigate`, `warmup`, `screenshot`, `human_click`,
   `_center`, `_qs/_qsa/_outer`, `_read_reply_panel`, `reveal_in_body`, …) with **no
   `main`, no CLI, no batch loop** — `import fetch_cl_contacts as F` and issue each
@@ -141,7 +141,7 @@ requests is precisely what got the IP bot-flagged; the same risk applies everywh
   nice unit in a lesser-for-you area is a lesser fit. **Trust (`legit_score`) is
   never penalized for area** — it measures scam-risk only (a real property-manager
   studio in the Tenderloin is high-trust + low-match, excluded from picks anyway).
-- **Area model is deterministic** (`scripts/geo.py` + the `unsafe:` and `caution:`
+- **Area model is deterministic** (`scripts/lib/geo.py` + the `unsafe:` and `caution:`
   blocks in `config.yaml`): each listing is classified `avoid` / `caution` / `ok`
   from its ACTUAL location — when the post gives a street address, `fetch_detail.py`
   geocodes it to PRECISE coords + a neighbourhood name; otherwise the post's area
@@ -159,7 +159,7 @@ When the user says anything like *"fetch the latest listings,"* *"check
 Craigslist,"* *"any new places today?"* — run the pipeline below end to end.
 
 ## Sources
-- **Craigslist** (`scripts/fetch_listings.py` + `fetch_detail.py`) — the backbone.
+- **Craigslist** (`scripts/fetch/fetch_listings.py` + `fetch_detail.py`) — the backbone.
   NOTE (2026): CL changed search-result URLs to `www.craigslist.org/view/d/<slug>/
   <alphanumeric-id>` (no `/apa/` category code, no `.html`). `common.post_id_from_url`
   handles both formats; losing the category code means the old `roo` URL gate is gone,
@@ -167,7 +167,7 @@ Craigslist,"* *"any new places today?"* — run the pipeline below end to end.
   phrases; "1 bedroom"/"sunroom" never match) to stop the room flood — the subagent
   shared-room gate is still the backstop. `fetch_detail` reads the new page's
   `<time datetime>` for `posted_at`.
-- **Zumper** (`scripts/fetch_zumper.py`) — pulls SF via its internal map API
+- **Zumper** (`scripts/fetch/fetch_zumper.py`) — pulls SF via its internal map API
   (POST `/api/svc/inventory/v1/listables/maplist/pins`, recursive box subdivide),
   filters to ≤ max_price, inserts `source='zumper'` rows ready to vet. Zumper
   image URLs MUST be `https://img.zumpercdn.com/<id>/1280x960?dpr=1&fit=crop&h=542&q=76&w=991`
@@ -196,7 +196,7 @@ Craigslist,"* *"any new places today?"* — run the pipeline below end to end.
   (human mouse/scroll/keys), read the DOM only to extract info, screenshot every step,
   sort newest, stop at the first >24h post, vet inline, then add keeps to the DB by
   hand (`source='zillow'`/`'apartments'`, real coords) so they join the same flow.
-All sources feed the SAME downstream (vetting, dedup, dashboard). `tools/dedup.py`
+All sources feed the SAME downstream (vetting, dedup, dashboard). `scripts/vet/dedup.py`
 merges the same unit ACROSS sources (by shared image id, address, OR rounded coords +
 price + room_type) into one tile; the dossier lists each source's link.
 
@@ -206,7 +206,7 @@ This is the full cycle. Run it end to end:
    **launch headful chromerpc (auto)** + **hydrate local DB from Supabase** +
    Craigslist pull + **Zumper pin-pull (SF; `fetch_zumper.py --region sf`, stubs only,
    `description=None`, no detail)** + detail/photos/gates + prune dead links + dedupe +
-   **Stage-2 research bundles** (`scripts/research.py --all-new` →
+   **Stage-2 research bundles** (`scripts/vet/research.py --all-new` →
    `data/research/<id>.json`). It prints how many NEW listings need vetting AND which
    market buckets need a web lookup. **It does NOT pull Zillow or Apartments, and it
    does NOT fetch Zumper listing DETAIL** — those are all gathered BY HAND next (step
@@ -232,10 +232,10 @@ This is the full cycle. Run it end to end:
    removed (it repeatedly HUNG and truncated coverage). NEVER write a scraper or spawn a
    subagent for either — it's a tiny daily list. When ALL stages are done,
    `py scripts/refresh.py --teardown-chromerpc`.
-   **A launchd cron runs this cycle (currently disabled — user triggers manually).** Cron runs use
+   **A scheduled run (`scripts/ops/win_refresh.ps1`, Windows Task Scheduler) can run this cycle (currently not installed — user triggers manually).** Cron runs use
    `notify.py --new --quiet-if-empty` so only real new picks
    ping Telegram (no repeated "nothing new" notes). See THUMB_RULES.md. The hydrate
-   step (`scripts/hydrate_from_supabase.py`) **ALWAYS pulls the remote first — this
+   step (`scripts/publish/hydrate_from_supabase.py`) **ALWAYS pulls the remote first — this
    runs unconditionally as step 0 of every refresh** — so a fresh checkout resumes
    WITHOUT re-vetting everything, and the final sync never deletes cloud rows merely
    missing locally. Missing ids are `INSERT OR IGNORE`'d; rows that already exist
@@ -246,18 +246,18 @@ This is the full cycle. Run it end to end:
    status is never downgraded, and `fit_score` + local bookkeeping are left untouched.
 1a. **Fill market buckets** research flagged: do ONE `WebSearch` per
    `(area_group, room_type)` (e.g. "Inner Richmond 1BR average rent"), then
-   `py scripts/market_comps.py set <group> <room_type> <low> <median> <high> web:<month>`,
-   and re-run `py scripts/research.py --all-new` so price ranges attach to bundles.
+   `py scripts/vet/market_comps.py set <group> <room_type> <low> <median> <high> web:<month>`,
+   and re-run `py scripts/vet/research.py --all-new` so price ranges attach to bundles.
 2. **Vet the new ones with subagents** (the step that needs Claude's vision +
-   judgment). Use `py tools/batches.py` to group the new ids; spawn parallel
-   `general-purpose` subagents. Each reads the post (`py scripts/db.py show <id>`),
+   judgment). Use `py scripts/vet/batches.py` to group the new ids; spawn parallel
+   `general-purpose` subagents. Each reads the post (`py scripts/lib/db.py show <id>`),
    **every photo** in `data/images/<id>/`, AND the **research bundle**
    `data/research/<id>.json`, then applies the **two-stage rubric below** (Stage 1
    = lenient post screen; Stage 2 = semantic cross-check of the bundle) and
    **Writes** verdicts to `data/_verdicts_*.json`.
-3. `py tools/apply_verdicts.py` (merges the batch files; reject rooms/etc., keep
+3. `py scripts/vet/apply_verdicts.py` (merges the batch files; reject rooms/etc., keep
    scams flagged), then delete the batch files.
-4. `py tools/dedup.py` (re-cluster with the new verdicts so primaries are best).
+4. `py scripts/vet/dedup.py` (re-cluster with the new verdicts so primaries are best).
 4a. **Stage 3 — FLAG confirmed scams on Craigslist (MANUAL, headful, NO scripts).**
    For every **Craigslist** row this run confirmed as a scam (verdict
    `legit_label == "likely-scam"`, OR a `disposition:"reject"` whose reason is a scam
@@ -266,7 +266,7 @@ This is the full cycle. Run it end to end:
    screenshotting every step. This MUST happen **before** step 4b (purge deletes the
    scam rows). **STRICTLY NO automation script** and **NO page JS / DOM interaction** —
    exactly like the manual Zillow/Apartments gather. Reuse the Stage-1 chromerpc
-   primitives (`scripts/fetch_cl_contacts.py`: `navigate`, `warmup`, `human_click`,
+   primitives (`scripts/fetch/fetch_cl_contacts.py`: `navigate`, `warmup`, `human_click`,
    `screenshot`, the CDP-DOM readers) from one-off `py -c` calls, deciding each next
    action from the screenshot. **Use your OWN chromerpc instance** (parallel agents
    share `:50051` — never drive their browser): launch a private headful instance on a
@@ -282,7 +282,7 @@ This is the full cycle. Run it end to end:
    instance afterward (never `refresh.py --teardown-chromerpc`, which stops the shared
    one). Non-CL scams (Zillow/Apartments) are out of scope — CL is the only flaggable
    source here.
-4b. `py tools/purge_db.py --execute` — DELETE rejected/removed + low-trust(<40) +
+4b. `py scripts/publish/purge_db.py --execute` — DELETE rejected/removed + low-trust(<40) +
    unsafe-area rows (blocklisted so they don't re-surface), keeping ok-area trust≥40.
    Keeps the DB + dashboard to only what's worth seeing.
 4c. **Stage-1 contact reveal — BY HAND, ALL kept CL (not just the ones we email).**
@@ -304,20 +304,20 @@ This is the full cycle. Run it end to end:
    driving it, the shared one is fine. **Prioritise the SF picks** (the ones eligible for
    outreach) over Berkeley. (Stage 2 then just DECIDES which of these already-contactable
    picks to email — it does NOT fetch.)
-5. `py scripts/sync_supabase.py` — **publish to the cloud** so the public
+5. `py scripts/publish/sync_supabase.py` — **publish to the cloud** so the public
    dashboard updates (re-run after vetting/purge so new scores/dedup land + purged
    rows drop). `refresh.py` already runs this once at the end; run it again here.
 6. **Telegram — ONE digest of the qualifying NEW picks from this fetch.**
-   `py scripts/notify.py --new` sends a single short, text-only message of the
+   `py scripts/publish/notify.py --new` sends a single short, text-only message of the
    un-notified, qualifying picks from this fetch (NOT the top-N overall): each =
    name + price/type + area + trust/match + a one-line summary + a dashboard
    deep-link (`#id=<id>`), with a footer linking the full ledger. NO images. If
    NOTHING new qualifies, it sends a brief "no new postings worth a look this
    round" note (still ending with the dashboard link) so the user knows the fetch
-   ran. (Or pass explicit ids: `py scripts/notify.py <id> <id> ... --force`;
+   ran. (Or pass explicit ids: `py scripts/publish/notify.py <id> <id> ... --force`;
    `--top N` still exists for a best-overall digest.) Never use `--all-qualifying`
    for routine sends. Scams are always blocked.
-7. `py tools/purge_images.py --all` — drop the transient local photos.
+7. `py scripts/publish/purge_images.py --all` — drop the transient local photos.
 8. Summarize the standouts in chat; public dashboard at the Vercel URL
    (`VERCEL_DASHBOARD_URL` in `.env`).
 If `refresh.py` reports 0 new, just stop — nothing to vet (the cloud was still
@@ -330,13 +330,13 @@ then pushes a **minimal** read-model to **Supabase** (Postgres): one row per
 deduped unit with identity + display essentials + remote `image_urls` + Claude's
 verdict (scores/summary/recommendation/red_flags) + an embedded `sources` list.
 The cloud carries ONLY listings worth seeing — `sync` skips `rejected` + `removed`
-(`SKIP_STATUS`), and `tools/purge_db.py` deletes rejected/removed, low-trust
+(`SKIP_STATUS`), and `scripts/publish/purge_db.py` deletes rejected/removed, low-trust
 (`legit_score<40`), and unsafe-area (`avoid`) rows from the local DB entirely
 (blocklisting their ids so they don't re-surface). So the dashboard = ok-area,
 non-rejected units (flagged-scam rows at trust ≥ 40 are kept, badged, hidden from
 picks).
 Because the local DB is gitignored and not always present, the cloud doubles as a
-**recovery backup**: `scripts/hydrate_from_supabase.py` (step 0 of `refresh.py`)
+**recovery backup**: `scripts/publish/hydrate_from_supabase.py` (step 0 of `refresh.py`)
 rebuilds the local DB from Supabase — every cloud unit becomes a full local row
 (marked detail-fetched + vetted + already-notified so it is not reprocessed), and
 each unit's folded `sources` become `status='removed'` stubs so their post ids
@@ -349,17 +349,17 @@ currently holds only a placeholder "Coming soon" page deployed on Vercel (Hobby/
 the old static UI (app.js/style.css/config.js) and its Playwright checks were deleted.
 The cloud read-model is unchanged: keep running `sync_supabase.py` so Supabase stays
 current, and the new UI should read it with the public anon key (anon SELECT only).
-Manage status locally (`py scripts/db.py set-status …`) then `sync_supabase.py`.
+Manage status locally (`py scripts/lib/db.py set-status …`) then `sync_supabase.py`.
 **Redeploy Vercel ONLY when files in `dashboard/` change**: the Vercel project's
 **Root Directory = `dashboard`**, so deploy from the **repo root** with
 `vercel deploy --prod --yes` (NOT `vercel deploy ./dashboard` — that double-nests the
 root dir and the build hangs). A `git push` to `main` also auto-deploys via the GitHub
-integration. Keep both on free tier (no paid Vercel/Supabase compute). The local Flask
-`serve.py` remains for offline viewing of the local DB.
+integration. Keep both on free tier (no paid Vercel/Supabase compute). To preview the
+dashboard locally, serve the folder: `py -m http.server 8765 --directory dashboard`.
 
 ## Pipeline detail (philosophy: pull broad, filter by JUDGMENT via subagents)
 1. **Discover broadly (almost all of SF).**
-   `py scripts/fetch_listings.py`  (+ `py scripts/fetch_zumper.py` for Zumper)
+   `py scripts/fetch/fetch_listings.py`  (+ `py scripts/fetch/fetch_zumper.py` for Zumper)
    ONE broad pass over `sfc/hhh` with `max_price` + `excats` (config) — no
    server-side bedroom filter (it wrongly excludes sublets with unset fields).
    Keeps ALL SF neighborhoods (not just preferred ones); drops only non-rental
@@ -386,7 +386,7 @@ integration. Keep both on free tier (no paid Vercel/Supabase compute). The local
    prior run's start-of-fetch watermark (`last_pull*`), i.e. back to when the last
    run BEGAN — not merely to when it ended.
 2. **Pull details + photos; OBJECTIVE gates only.**
-   `py scripts/fetch_detail.py --all-new`
+   `py scripts/fetch/fetch_detail.py --all-new`
    Fetches each post's full description + coords + address + photos, derives
    room_type, geocodes an address when map coords are missing, and extracts any
    phone/email from the body. It auto-rejects ONLY on objective, no-false-
@@ -410,9 +410,9 @@ integration. Keep both on free tier (no paid Vercel/Supabase compute). The local
    - Split the new listing ids into small groups (~3 per subagent) and spawn
      several `general-purpose` subagents **in parallel** (multiple Agent calls in
      one message).
-   - Use `py tools/batches.py` to print survivor ids grouped into batches
+   - Use `py scripts/vet/batches.py` to print survivor ids grouped into batches
      (preferred areas + price first). Give each subagent its ids + the rubric +
-     schema. Each subagent: for each id run `py scripts/db.py show <id>`, **Read
+     schema. Each subagent: for each id run `py scripts/lib/db.py show <id>`, **Read
      every image** in `data/images/<id>/` (multimodal), **read the research bundle
      `data/research/<id>.json`** for the Stage-2 cross-check, apply the rubric, and
      **WRITE its results with the Write tool to `data/_verdicts_w_<letter>.json`**
@@ -420,31 +420,30 @@ integration. Keep both on free tier (no paid Vercel/Supabase compute). The local
    - Each verdict includes `disposition` ("keep"/"reject") + `reject_reason`,
      `category`, scores, `sqft_estimate`, `verdict_summary`, `recommendation`,
      and `verification` (the Stage-2 outcomes).
-   - Apply all batches at once: `py tools/apply_verdicts.py` (merges every
+   - Apply all batches at once: `py scripts/vet/apply_verdicts.py` (merges every
      `data/_verdicts*.json`; rejects rooms/wanted/out-of-area, keeps scams
      flagged). Delete the batch files after.
    **You (the orchestrator) review before sending anything.**
 4. **Prune dead links, dedupe, free disk.**
-   `py scripts/check_links.py` GETs each existing post and marks taken-down ones
+   `py scripts/fetch/check_links.py` GETs each existing post and marks taken-down ones
    `removed` (404 / "deleted" / "expired") so the dashboard drops them. Then
-   `py tools/dedup.py` clusters reposts of the same unit (shared CL image ids /
+   `py scripts/vet/dedup.py` clusters reposts of the same unit (shared CL image ids /
    address+price+type) and tags each with `dup_group` (best = primary). Then
-   `py tools/purge_images.py` deletes the locally-cached photos (the dashboard
+   `py scripts/publish/purge_images.py` deletes the locally-cached photos (the dashboard
    embeds remote CL image URLs stored in `image_urls`; local files are only
    needed transiently during vetting).
 5. **Notify the winners.**
-   `py scripts/notify.py --all-qualifying` (or `<id> --minimal --force` for a
+   `py scripts/publish/notify.py --all-qualifying` (or `<id> --minimal --force` for a
    curated set) — Telegram cards include a summary + original link; scams blocked.
-6. **Summarize in chat.** Rank by match; surface standouts; dashboard at
-   http://localhost:8000 (`py scripts/serve.py`) shows one tile per unit with the
-   duplicate source links inside (best first).
+6. **Summarize in chat.** Rank by match; surface standouts; point to the public
+   dashboard (`VERCEL_DASHBOARD_URL`), which shows one tile per unit.
 
 ## Vetting rubric — TWO STAGES, ASYMMETRIC
 **Core rule: verification only ever RAISES trust; only positive scam evidence
 LOWERS it; "can't tell" is NEUTRAL and the listing is still surfaced.** Never push
 an honest-but-unprovable post toward scam — small landlords, subletters, amateur,
 unlicensed, and cheap posts are exactly what the user wants to see. Read the post
-(`py scripts/db.py show <id>`), EVERY photo in `data/images/<id>/`, AND the
+(`py scripts/lib/db.py show <id>`), EVERY photo in `data/images/<id>/`, AND the
 research bundle `data/research/<id>.json`. Score two independent things: a FRAUD
 level (only the Stage-1/Stage-2 scam signals raise it) and a CONFIDENCE level
 (only verifications raise it). `legit_label`: `likely-legit` (🟢), `unverified-
@@ -615,38 +614,38 @@ NOT a 1BR/1BA, so `is_1br1ba:false`, but it is still top-priority — give it a
 "2+ Bed"). Don't conflate `is_1br1ba:false` with low fit.
 
 ## Scripts
-- `scripts/fetch_listings.py` — multi-pass discovery → DB stubs.
-- `scripts/fetch_detail.py` — parse post + download photos (+ phone/email/DRE#).
+- `scripts/fetch/fetch_listings.py` — multi-pass discovery → DB stubs.
+- `scripts/fetch/fetch_detail.py` — parse post + download photos (+ phone/email/DRE#).
 - **Zillow + Apartments.com have NO script** — gathered BY HAND via chromerpc; see
   `MANUAL_SOURCES.md`. (The old `fetch_zillow_cr.py`, `fetch_apartments_cr.py`, and the
   retired Apify `fetch_zillow.py` were deleted — do not recreate them.)
-- `scripts/research.py` — Stage-2: assemble `data/research/<id>.json` (DRE + owner
+- `scripts/vet/research.py` — Stage-2: assemble `data/research/<id>.json` (DRE + owner
   + market range + duplicate siblings) for the vetting subagent to cross-check.
-- `scripts/verify_dre.py` — look up a CA DRE license (name/status/broker/discipline)
+- `scripts/vet/verify_dre.py` — look up a CA DRE license (name/status/broker/discipline)
   via the free public lookup; `extract_dre()` parses license #s from a post body.
-- `scripts/owner_lookup.py` — assessor parcel facts for an address/coords (DataSF).
-- `scripts/market_comps.py` — cache of external market-rent ranges per
+- `scripts/vet/owner_lookup.py` — assessor parcel facts for an address/coords (DataSF).
+- `scripts/vet/market_comps.py` — cache of external market-rent ranges per
   (area_group, room_type); filled by the orchestrator via WebSearch (`set`).
-- `tools/apply_verdicts.py` — merge batch verdicts into the DB (rooms/etc rejected);
+- `scripts/vet/apply_verdicts.py` — merge batch verdicts into the DB (rooms/etc rejected);
   also applies the verdict's `enrich` block (semantic detail entry — see OUTREACH.md).
-- `tools/purge_db.py` — DELETE listings we don't keep (`status` rejected/removed,
+- `scripts/publish/purge_db.py` — DELETE listings we don't keep (`status` rejected/removed,
   trust `legit_score<40`, OR unsafe `area_tier=='avoid'`) and add their ids to a
   **blocklist** so they're never re-pulled/re-vetted; keeps ok-area + trust≥40
   (incl. flagged-scam rows at trust≥40). Dry-run by default; `--execute` to delete,
   then `sync_supabase.py` drops them from the cloud. Run after vetting each refresh.
-- `scripts/notify.py` — Telegram digest (thresholded; scams blocked). For the
+- `scripts/publish/notify.py` — Telegram digest (thresholded; scams blocked). For the
   outreach cron: `--list-new` (qualifying new picks as JSON, no send), `--message
   "<text>"` (send ONE combined digest), `--mark-notified <ids>` (after that send).
-- `scripts/send_email.py` — Stage-2 outreach send (Gmail SMTP). Thin: Claude hand-
+- `scripts/outreach/send_email.py` — Stage-2 outreach send (Gmail SMTP). Thin: Claude hand-
   authors the human body from `sensitive/email_body.json`; this just sends it (real
   SPF/DKIM/DMARC, no bot headers) and flips the listing to `status='contacted'`
   (the only resend guard — refuses an already-contacted listing without `--force`).
   `--listing <id>` resolves the relay + logs status; `--dry-run` previews. See OUTREACH.md.
-- `scripts/read_replies.py` — Stage-0 reply reader (Gmail IMAP). Pulls UNREAD inbox
+- `scripts/outreach/read_replies.py` — Stage-0 reply reader (Gmail IMAP). Pulls UNREAD inbox
   messages, keeps the loosely rental-relevant ones, and emits `{contacted_listings,
   replies}` JSON for Claude to MATCH + judge (the script does no brittle matching).
   Marks fetched mail `\Seen`; `--since N` / `--keep-unseen`. See OUTREACH.md.
-- `scripts/fetch_cl_contacts.py` — **PRIMITIVES-ONLY module — NOT runnable, NO CLI,
+- `scripts/fetch/fetch_cl_contacts.py` — **PRIMITIVES-ONLY module — NOT runnable, NO CLI,
   NO batch loop** (the old `--all-vetted` loop was removed; it's what got the IP
   throttled). It provides the chromerpc human-driving building blocks used for ALL
   by-hand browser work (CL contact reveal + Stage-3 flagging + the Zillow/Apartments/
@@ -659,10 +658,16 @@ NOT a 1BR/1BA, so `is_1br1ba:false`, but it is still top-priority — give it a
   -addr :50051 &`); point at a private instance via `CHROMERPC_ADDR` / `F.GRPC` when
   other agents share `:50051`. **ONE reveal pass per listing** — CL throttles repeated
   reply requests per IP; if throttled, stop and retry on a later run.
-- `scripts/sync_supabase.py` — publish the minimal cloud read-model to Supabase.
-- `scripts/serve.py` — local map dashboard of the LOCAL db (http://localhost:8000).
-- `scripts/db.py` — SQLite schema + CLI (`init`, `list`, `show`, `set-status`).
-- `dashboard/` — placeholder "Coming soon" page on Vercel; the public UI is being rebuilt (reads Supabase via anon key).
+- `scripts/publish/sync_supabase.py` — publish the minimal cloud read-model to Supabase.
+- `scripts/lib/db.py` — SQLite schema + CLI (`init`, `list`, `show`, `set-status`).
+- `dashboard/` — the public static site on Vercel (listing grid, `/map/`, `/neighborhood/`);
+  reads Supabase with the public anon key. `scripts/area/build_crime_model.py` +
+  `scripts/area/build_neighborhood_page.py` rebuild the crime model and the article.
+- Layout: `scripts/{lib,fetch,vet,publish,outreach,area,ops}/` — see `scripts/README.md`.
+  Every script runs from the repo root (`py scripts/<group>/<name>.py`); each folder's
+  `_paths.py` puts the other folders on `sys.path`, so modules import flat (`import db`).
+  For the by-hand browser primitives in a one-off `py -c`, first
+  `sys.path.insert(0, "scripts/fetch"); import _paths; import fetch_cl_contacts as F`.
 
 ## Notes
 - Be polite to Craigslist (the scripts set a UA + delay). Fetch details only for

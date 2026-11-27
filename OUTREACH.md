@@ -29,7 +29,7 @@ new -> vetted -> contacted -> interested        (rejected / removed are terminal
   contacted — detected by the dedup cluster (`dup_group`), the same normalized street
   address, OR the same captured phone. So a repost (new id, different title, even a
   changed price) is never double-emailed. `--force` overrides. Re-vetting never
-  downgrades it (`save_verdict` keeps non-`new` status). `tools/dedup.py` also folds
+  downgrades it (`save_verdict` keeps non-`new` status). `scripts/vet/dedup.py` also folds
   price-changed reposts into one cluster (price-tolerant address/coord keys + a phone
   key) so the dashboard shows one tile and the guard has the cluster to check.
 - `interested` — a reply came back and Claude judged it good (real unit, willing to
@@ -41,7 +41,7 @@ cron tick already knows who we've contacted. **Always run `sync_supabase.py` aft
 status change** so the cloud (and thus the next run) sees it.
 
 ## Stage 0 — read replies, then match + triage them (runs FIRST)
-`python3 scripts/read_replies.py` pulls UNREAD inbox messages over Gmail IMAP and
+`python3 scripts/outreach/read_replies.py` pulls UNREAD inbox messages over Gmail IMAP and
 keeps the ones that LOOSELY look rental-related (a reply, a Craigslist relay sender, a
 street-address-ish string, or rental keywords). It deliberately does NOT hard-match a
 reply to a listing — that's brittle, and a Claude instance is already here for Stage 0
@@ -65,7 +65,7 @@ same spirit as listing vetting):
   immediately; asks for SSN or a big upfront fee.
 - Mixed/unclear → surface it in the digest, no status change.
 
-After judging, `python3 scripts/sync_supabase.py` publishes any `interested` flips.
+After judging, `python3 scripts/publish/sync_supabase.py` publishes any `interested` flips.
 Carry the per-reply verdicts forward — they become the "replies" lines of the single
 digest at the end.
 
@@ -92,7 +92,7 @@ field it can correct (omit a field it can't improve):
   "lat": 37.7765, "lng": -122.4660  // only if confidently known/geocoded
 }
 ```
-`tools/apply_verdicts.py` writes each present field over the stored value (with type
+`scripts/vet/apply_verdicts.py` writes each present field over the stored value (with type
 coercion). Notes:
 - **Price is normalized to MONTHLY.** If the true monthly exceeds the $2,000 cap,
   the subagent ALSO sets `disposition:"reject"`, `reject_reason:"over $2000/mo cap"`.
@@ -158,13 +158,13 @@ For each **new, qualifying** CL pick this run (see bar below) that is not yet
    never to a remembered or previously-used date. The same value goes into
    `{move_in_date}` wherever `sensitive/email_body.json` uses it, so the templates stay
    date-free.
-3. **Send** — `python3 scripts/send_email.py --auto --listing <id> --subject "..."
+3. **Send** — `python3 scripts/outreach/send_email.py --auto --listing <id> --subject "..."
    --body-file /tmp/<id>.txt`. It sends via authenticated Gmail SMTP (real
    SPF/DKIM/DMARC, no bot headers) and flips the listing to `contacted`. `--auto`
    makes it send ONLY if `OUTREACH_AUTOSEND=1` in `.env` (else it refuses + says why
    — note the pick as "ready"). The unit-level guard makes a re-send a no-op. Use
    `--dry-run` to preview. (Manual sends omit `--auto` and always proceed.)
-4. `python3 scripts/sync_supabase.py` so `contacted` lands in the cloud.
+4. `python3 scripts/publish/sync_supabase.py` so `contacted` lands in the cloud.
 
 **Auto-send bar (conservative).** Email only picks that are: non-scam
 (`legit_label != likely-scam`), `area_tier == ok`, `fit_score >= 80`,
@@ -191,8 +191,8 @@ in `.env` is what counts):
 ## The single combined Telegram digest (ONE message, shorthand)
 Send exactly **ONE** Telegram message at the very end of the pass — never separate
 pings per stage. Claude composes it from the three things it gathered this run and
-sends it once with `python3 scripts/notify.py --message "<text>"`:
-1. **New picks** — get them with `python3 scripts/notify.py --list-new` (qualifying,
+sends it once with `python3 scripts/publish/notify.py --message "<text>"`:
+1. **New picks** — get them with `python3 scripts/publish/notify.py --list-new` (qualifying,
    un-notified, deduped primaries as JSON; no send, no mark). Render each as one
    shorthand line: name · $price/type · area · 🟢/🟡 trust · ⭐ fit · `#id` link.
 2. **Emails** — one shorthand line per pick contacted/ready this run ("✉️ sent" or
@@ -203,7 +203,7 @@ sends it once with `python3 scripts/notify.py --message "<text>"`:
 Compose all three into a single short text (skip an empty section; if ALL three are
 empty, stay silent — same spirit as `--quiet-if-empty`), end it with the dashboard
 link, then send the ONE message. **After it sends, mark the included new picks
-notified** so they don't repeat next run: `python3 scripts/notify.py --mark-notified
+notified** so they don't repeat next run: `python3 scripts/publish/notify.py --mark-notified
 <id> <id> ...`. Never include images. Scams never appear.
 
 (`notify.py --new` still exists for a standalone picks-only digest, but the outreach

@@ -16,7 +16,7 @@ winners to **Telegram**, and plots everything on a **local map dashboard**.
    ```
 2. **Create the database**
    ```
-   py scripts/db.py init
+   py scripts/lib/db.py init
    ```
 3. **Set up Telegram alerts** (optional but recommended)
    - In Telegram, message **@BotFather** → `/newbot` → copy the **token**.
@@ -29,18 +29,16 @@ winners to **Telegram**, and plots everything on a **local map dashboard**.
 ## Daily use
 1. Open Claude Code in this folder and say **"fetch the latest listings."**
    Claude runs discovery → detail+photos → vets each one → Telegram → summary.
-2. Browse everything on the map:
+2. Browse everything on the public dashboard (`VERCEL_DASHBOARD_URL`): the listing
+   grid, `/map/` and `/neighborhood/`. To preview changes locally:
    ```
-   py scripts/serve.py        # http://localhost:8000
+   py -m http.server 8765 --directory dashboard     # http://localhost:8765
    ```
-   Sort by fit/legit/price, filter by type/neighborhood/status, open a card for
-   the full gallery + scam notes, and mark listings interested / contacted /
-   rejected.
 
 ## Public dashboard
-The hosted (Vercel) dashboard UI is being rebuilt; `dashboard/` currently serves a
-"Coming soon" placeholder. Listing data keeps syncing to Supabase
-(`py scripts/sync_supabase.py`) for the new UI to read.
+`dashboard/` is a static site on Vercel (deployed on every push to `main`) that reads
+the Supabase read-model with the public anon key. `py scripts/publish/sync_supabase.py`
+publishes the local database to it.
 
 ## Configuration
 Edit [`config.yaml`](config.yaml): price cap, the list of areas (with Craigslist
@@ -49,13 +47,13 @@ sqft floor, and the Telegram notify thresholds.
 
 ## Manual / debugging commands
 ```
-py scripts/fetch_listings.py --area "Inner Richmond" --room 1br
-py scripts/fetch_detail.py 7934851693
-py scripts/research.py 7934851693          # Stage-2 research bundle
-py scripts/verify_dre.py 01717299          # check a CA DRE license
-py scripts/notify.py 7934851693 --force
-py scripts/db.py list --status vetted
-py scripts/db.py show 7934851693
+py scripts/fetch/fetch_listings.py --area "Inner Richmond" --room 1br
+py scripts/fetch/fetch_detail.py 7934851693
+py scripts/vet/research.py 7934851693          # Stage-2 research bundle
+py scripts/vet/verify_dre.py 01717299          # check a CA DRE license
+py scripts/publish/notify.py 7934851693 --force
+py scripts/lib/db.py list --status vetted
+py scripts/lib/db.py show 7934851693
 ```
 
 ## How it works

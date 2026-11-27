@@ -20,15 +20,15 @@ Runs, in order:
      call `--teardown-chromerpc` once ALL stages are done to stop it + delete the temp
      clone. OS-independent (tempfile + git + go; needs git + a Go toolchain only
      when building from source). CHROME_BIN overrides Chrome auto-detection.
-  1. Hydrate local DB from Supabase (scripts/hydrate_from_supabase.py)
-  2. Craigslist incremental pull    (scripts/fetch_listings.py, SF only)
-  3. Zumper pin-pull, SF only        (scripts/fetch_zumper.py --region sf; stubs only,
+  1. Hydrate local DB from Supabase (scripts/publish/hydrate_from_supabase.py)
+  2. Craigslist incremental pull    (scripts/fetch/fetch_listings.py, SF only)
+  3. Zumper pin-pull, SF only        (scripts/fetch/fetch_zumper.py --region sf; stubs only,
                                        no detail — see MANUAL_SOURCES.md)
-  4. Detail + photos + hard gates    (scripts/fetch_detail.py --all-new)
-  5. Prune taken-down listings       (scripts/check_links.py)
-  6. Dedupe across sources           (tools/dedup.py)
-  7. Stage-2 research bundles        (scripts/research.py --all-new)
-  8. Publish to Supabase             (scripts/sync_supabase.py)
+  4. Detail + photos + hard gates    (scripts/fetch/fetch_detail.py --all-new)
+  5. Prune taken-down listings       (scripts/fetch/check_links.py)
+  6. Dedupe across sources           (scripts/vet/dedup.py)
+  7. Stage-2 research bundles        (scripts/vet/research.py --all-new)
+  8. Publish to Supabase             (scripts/publish/sync_supabase.py)
 
 After this finishes, the LLM does the MANUAL Zillow + Apartments gather (MANUAL_SOURCES.md)
 before vetting, so those listings join the same vet -> dedup -> sync flow.
@@ -83,8 +83,8 @@ CHROMERPC_REPO = "https://github.com/accretional/chromerpc"
 CHROMERPC_STATE = os.path.join(ROOT, "data", ".chromerpc_runtime.json")
 
 PRE_STEPS = [
-    ("Hydrate from Supabase", ["scripts/hydrate_from_supabase.py"]),
-    ("Craigslist pull (SF)", ["scripts/fetch_listings.py"]),
+    ("Hydrate from Supabase", ["scripts/publish/hydrate_from_supabase.py"]),
+    ("Craigslist pull (SF)", ["scripts/fetch/fetch_listings.py"]),
     # NO Berkeley / East Bay in the regular refresh — the user searches SAN FRANCISCO ONLY
     # (reconfirmed 2026-09-08). Berkeley is a ONE-OFF, run only when the user explicitly asks;
     # do it by hand with `fetch_listings.py --region eby` + `fetch_zumper.py --region berkeley`
@@ -93,7 +93,7 @@ PRE_STEPS = [
     # no flag needed. Detail (ABOUT body + contact) is gathered BY HAND via headful
     # chromerpc afterwards, like Zillow/Apartments — the old inline
     # chromerpc_zumper_detail() call HUNG and truncated coverage. See MANUAL_SOURCES.md.
-    ("Zumper pin-pull (SF, stubs only)", ["scripts/fetch_zumper.py", "--region", "sf"]),
+    ("Zumper pin-pull (SF, stubs only)", ["scripts/fetch/fetch_zumper.py", "--region", "sf"]),
 ]
 # NOTE: Zillow + Apartments.com are NOT scripted, and Zumper DETAIL is now manual too.
 # The LLM gathers all three BY HAND through headful chromerpc after this run finishes
@@ -101,32 +101,32 @@ PRE_STEPS = [
 # this pin-pull inserted. Their scrapers were deleted / the Zumper detail step retired —
 # bot-walled or hang-prone, and a tiny daily list not worth automating fragilely.
 POST_STEPS = [
-    ("Detail + photos + gates", ["scripts/fetch_detail.py", "--all-new"]),
-    ("Prune dead links", ["scripts/check_links.py"]),
-    ("Dedupe across sources", ["tools/dedup.py"]),
-    ("Research bundles (DRE/owner/dups/market)", ["scripts/research.py", "--all-new"]),
-    ("Publish to Supabase", ["scripts/sync_supabase.py"]),
+    ("Detail + photos + gates", ["scripts/fetch/fetch_detail.py", "--all-new"]),
+    ("Prune dead links", ["scripts/fetch/check_links.py"]),
+    ("Dedupe across sources", ["scripts/vet/dedup.py"]),
+    ("Research bundles (DRE/owner/dups/market)", ["scripts/vet/research.py", "--all-new"]),
+    ("Publish to Supabase", ["scripts/publish/sync_supabase.py"]),
 ]
 
 
 # Non-legacy region profiles (regions/<slug>.yaml, selected by config.yaml
 # `active_region` / $HH_REGION) swap the SF pulls for the profile's own CL + Zumper
-# search, and add a reverse-geocode step (tools/locate.py) so every listing carries
+# search, and add a reverse-geocode step (scripts/fetch/locate.py) so every listing carries
 # its REAL town for the area model. The legacy `sf` profile keeps the lists above.
 PROFILE_PRE_STEPS = [
-    ("Hydrate from Supabase", ["scripts/hydrate_from_supabase.py"]),
-    ("Craigslist pull (region profile)", ["scripts/fetch_listings.py", "--region", "profile"]),
+    ("Hydrate from Supabase", ["scripts/publish/hydrate_from_supabase.py"]),
+    ("Craigslist pull (region profile)", ["scripts/fetch/fetch_listings.py", "--region", "profile"]),
     ("Zumper pin-pull (region profile, stubs only)",
-     ["scripts/fetch_zumper.py", "--region", "profile"]),
+     ["scripts/fetch/fetch_zumper.py", "--region", "profile"]),
 ]
 PROFILE_POST_STEPS = [POST_STEPS[0],
-                      ("Locate (reverse-geocode town)", ["tools/locate.py", "--all"]),
+                      ("Locate (reverse-geocode town)", ["scripts/fetch/locate.py", "--all"]),
                       *POST_STEPS[1:]]
 
 
 def _steps():
     """(pre, post, region_label, watermark_key) for the active region profile."""
-    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
     import common  # noqa: E402
     cfg = common.load_config()
     reg = cfg["region"]
@@ -187,16 +187,16 @@ def _find_chromerpc_bin() -> str | None:
 
 
 def _find_chrome_bin() -> str | None:
+    # CHROME_BIN in .env wins; otherwise PATH, then each OS's standard install location
+    # (built from environment variables, never a hard-coded drive or user folder).
+    win = [os.path.join(os.environ[v], "Google", "Chrome", "Application", "chrome.exe")
+           for v in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA") if os.environ.get(v)]
+    mac = [os.path.join(os.sep, "Applications", f"{n}.app", "Contents", "MacOS", n)
+           for n in ("Google Chrome", "Chromium")]
     cand = [os.getenv("CHROME_BIN"),
-            # macOS
-            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-            "/Applications/Chromium.app/Contents/MacOS/Chromium",
-            # Windows
-            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-            # Linux / PATH
             shutil.which("google-chrome"), shutil.which("google-chrome-stable"),
-            shutil.which("chromium"), shutil.which("chromium-browser")]
+            shutil.which("chromium"), shutil.which("chromium-browser"), shutil.which("chrome"),
+            *win, *mac]
     return next((c for c in cand if c and os.path.exists(c)), None)
 
 
@@ -206,7 +206,7 @@ def _clone_and_build_chromerpc() -> tuple[str, str] | None:
     tempfile for the dir, git for the clone, and the Go toolchain for the build
     (GOTOOLCHAIN=auto pulls the exact go.mod version if the local one is older)."""
     git = shutil.which("git")
-    go = shutil.which("go") or (os.path.exists("/usr/local/go/bin/go") and "/usr/local/go/bin/go") or None
+    go = shutil.which("go")   # Go must be on PATH to build chromerpc from source
     if not git or not go:
         print("[chromerpc] cannot build from source — "
               f"{'git' if not git else 'go'} not found on PATH.", file=sys.stderr)
@@ -380,7 +380,7 @@ def main():
         step += 1
         run(label, a, step, total)
 
-    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
     import db  # noqa: E402
     for label, a in post_steps:
         step += 1
@@ -403,10 +403,10 @@ def main():
         print("Next (Claude): (1) fill any market buckets research.py flagged "
               "(market_comps.py set …); (2) re-run research.py --all-new so ranges "
               "attach; (3) vet via subagents reading post + photos + "
-              "data/research/<id>.json (Stage 1 + Stage 2) -> py tools/apply_verdicts.py "
-              "-> py tools/dedup.py -> py tools/purge_db.py --execute "
-              "-> py scripts/sync_supabase.py "
-              "-> py scripts/notify.py --new -> py tools/purge_images.py --all")
+              "data/research/<id>.json (Stage 1 + Stage 2) -> py scripts/vet/apply_verdicts.py "
+              "-> py scripts/vet/dedup.py -> py scripts/publish/purge_db.py --execute "
+              "-> py scripts/publish/sync_supabase.py "
+              "-> py scripts/publish/notify.py --new -> py scripts/publish/purge_images.py --all")
     else:
         print("Nothing new to vet. Cloud + dashboard are up to date.")
 

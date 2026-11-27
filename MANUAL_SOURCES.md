@@ -15,7 +15,7 @@
 there never will be. Do not write one, do not restore the deleted ones, do not spawn a
 subagent to do it. You — the LLM in the main loop — open the pages yourself, screenshot
 every step, and drive the browser one chromerpc action at a time.** The building-block
-primitives live in `scripts/fetch_cl_contacts.py` (a primitives-ONLY module — no
+primitives live in `scripts/fetch/fetch_cl_contacts.py` (a primitives-ONLY module — no
 `main`, no CLI, no loop); you compose them by hand, never in a batch.
 
 Why this is a hard rule, not a preference:
@@ -40,7 +40,7 @@ is not.
   if it's down, see "chromerpc" below). Headful is mandatory — headless is walled.
 - **Interact ONLY through chromerpc's input gRPC** (the "trigger actions"): real
   mouse moves/clicks along human Bézier paths, real wheel/scroll gestures, real
-  keystrokes. The low-level primitives already exist in `scripts/fetch_cl_contacts.py`
+  keystrokes. The low-level primitives already exist in `scripts/fetch/fetch_cl_contacts.py`
   (`navigate`, `human_click`, `_mouse`, `_call`, plus the DOM read helpers
   `_qs/_qsa/_outer/_center`). **Reuse those primitives as building blocks** — that is
   not "a scraper", it's you issuing one browser action at a time. Compose the
@@ -63,7 +63,7 @@ is not.
 The price cap is the profile's `max_price`. **A new region's FIRST run has no 24h
 cutoff** — walk every current result (all pages), not just the newest; afterwards
 the usual newest-first stop applies. After inserting keeps by hand, run
-`python3 tools/locate.py <ids>` so each row gets its real town for the area model.
+`python3 scripts/fetch/locate.py <ids>` so each row gets its real town for the area model.
 1. **Navigate** to the search, **warm up** (a human wheel-scroll or two), screenshot.
 2. **Set the price filter** to the cap (config `max_price`, currently $2000) by
    clicking the filter UI (or, fine, a price-capped search URL). Screenshot to confirm.
@@ -80,13 +80,13 @@ the usual newest-first stop applies. After inserting keeps by hand, run
    shared rooms, stolen-MLS clones, kitchenette-only studios, short-term sublets).
    Drop obvious junk; for keeps, write the canonical display fields yourself.
 7. **Add keeps to the DB by hand**, then they ride the normal flow. Use
-   `scripts/db.py` helpers from a short `python3 -c` (NOT a saved script):
+   `scripts/lib/db.py` helpers from a short `python3 -c` (NOT a saved script):
    `insert_stub` → `update_detail` (set `source='zillow'`/`'apartments'`, beds/baths/
    sqft, address, **real lat/lng read off the page**, `image_urls` JSON, description)
    → `save_verdict` (scores + summary) → `set-status … vetted` → `mark_notified`.
    The area model classifies `avoid/caution/ok` from your coords at sync time, so get
    the coords right (read Zillow's embedded `"latitude"/"longitude"`, don't guess).
-8. Then `scripts/sync_supabase.py` so they publish, and fold them into the same
+8. Then `scripts/publish/sync_supabase.py` so they publish, and fold them into the same
    vetting digest / Stage-2 as everything else.
 
 ## Craigslist contact reveal + Stage-3 flagging — BY HAND

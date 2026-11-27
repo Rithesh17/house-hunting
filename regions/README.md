@@ -35,10 +35,10 @@ that into a profile — no CLI flags to wire. When the user says something like
 4. **Fresh start?** If the user asks to start over: back up `data/listings.db` and
    a JSON export of the Supabase `listings` table to `data/backups/`, then
    clear both (cloud: `DELETE /rest/v1/listings?id=not.is.null` with the
-   service-role key; local: delete the DB and `python3 scripts/db.py init`).
+   service-role key; local: delete the DB and `python3 scripts/lib/db.py init`).
    Otherwise the regions coexist in one DB (each has its own watermarks).
 5. **Run the normal Refresh cycle** from CLAUDE.md — `refresh.py` picks the
-   profile's Craigslist + Zumper search and adds the `tools/locate.py`
+   profile's Craigslist + Zumper search and adds the `scripts/fetch/locate.py`
    reverse-geocode step; the manual Zillow/Apartments gather walks the profile's
    `manual_sources` URLs. For a brand-new region, **don't stop at a watermark**:
    walk ALL current results (no posted-date cutoff) unless the user says otherwise.
@@ -60,7 +60,7 @@ bounds: {lat: [min, max], lng: [min, max]}   # OBJECTIVE gate: coords outside = 
 cities: [...]                    # in-scope towns (lowercase)
 drop_cities: [...]               # discovery drops posts whose location text names these
 default_area_name: "..."
-reverse_geocode: true            # tools/locate.py stamps each row's real town (Nominatim)
+reverse_geocode: true            # scripts/fetch/locate.py stamps each row's real town (Nominatim)
 areas:                           # display label + market-comp group; LONGEST keyword wins
   - {name: "Palo Alto", group: palo_alto, match: ["palo alto", "college terrace"]}
 unsafe:  {names: [...], zones: [{name, lat, lng, radius_km}]}   # -> area_tier avoid (purged)
