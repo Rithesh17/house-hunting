@@ -22,7 +22,7 @@ button, input, select, output { font: inherit; color: inherit; }
 /* masthead ------------------------------------------------------------------------ */
 .masthead { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
             border-top: 3px double var(--accent); border-bottom: 1px solid var(--accent); padding: 22px 0 18px; }
-.masthead__title { margin: 0; font: 900 clamp(2.6rem, 7vw, 4.6rem)/1 var(--serif-display); }
+.masthead__title { margin: 0; padding: .1em 0 .22em; font: 900 clamp(2.6rem, 7vw, 4.6rem)/1.15 var(--serif-display); }  /* room for descenders (p, g, y) */
 .masthead__count { margin: 0; font-size: .78rem; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); }
 
 /* filters row --------------------------------------------------------------------- */
@@ -499,3 +499,21 @@ html:has(.detail[open]) { overflow: hidden; }
 .station-tip .maplibregl-popup-content { padding: 3px 8px; background: var(--paper); border: 1px solid var(--rule);
                                          border-radius: 3px; color: var(--ink); font: .75rem var(--serif-text); box-shadow: none; }
 .station-tip .maplibregl-popup-tip { display: none; }
+
+/* Beds / Baths: one filter, a popover checklist of the combinations in the data (multi-select) */
+.bedbath__toggle { anchor-name: --bedbath-toggle; min-width: 170px; }
+.bedbath__menu { position: fixed; position-anchor: --bedbath-toggle; inset: auto; top: anchor(bottom); left: anchor(left);
+                 margin: 8px 0 0; padding: 6px; min-width: anchor-size(width); position-try-fallbacks: flip-inline;
+                 color: var(--ink); background: var(--paper); border: 1px solid var(--accent); border-radius: 4px;
+                 box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+.bedbath__menu:popover-open { display: flex; flex-direction: column; }
+.bedbath__option { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 3px;
+                   font-size: .9rem; white-space: nowrap; cursor: pointer; }
+.bedbath__option:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.bedbath__option:has(:checked) { color: var(--accent); }
+.bedbath__option input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.map-filters .bedbath__toggle { min-width: 150px; }
+@media (max-width: 560px) { .filters .bedbath { grid-column: 1 / -1; } .bedbath__toggle { min-width: 0; } }
+
+/* "Showing N listings" line between the filters and the grid */
+.results-count { margin: 0; font-size: .78rem; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); }  /* same style the masthead count had */

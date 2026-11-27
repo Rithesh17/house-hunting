@@ -148,11 +148,15 @@ let ROWS = [];
 const asFeatures = rows => ({ type: "FeatureCollection", features: rows.filter(d => d.lat != null && d.lng != null)
   .map(d => ({ type: "Feature", properties: { id: d.id }, geometry: { type: "Point", coordinates: [d.lng, d.lat] } })) });
 
+const bedbathKey = d => `${d.bedrooms ?? "?"}-${d.bathrooms ?? "?"}`;
+const bedbathLabel = key => { const [b, a] = key.split("-"); return `${b} bd / ${a} ba`; };
+
 function apply() {
   const f = Object.fromEntries(new FormData(form));
+  const combos = new FormData(form).getAll("bedbath");   // multi-select: any of the ticked combos
   const lo = Math.min(+f.pmin, +f.pmax), hi = Math.max(+f.pmin, +f.pmax), top = +form.elements.pmax.max;
   const others = ROWS.filter(d => (!f.station || d.path_station === f.station) && (!f.region || d.region === f.region) &&
-                                  (!f.beds || String(d.bedrooms) === f.beds) && (!f.baths || String(d.bathrooms) === f.baths));
+                                  (!combos.length || combos.includes(bedbathKey(d))));
   const shown = others.filter(d => (d.price ?? 0) >= lo && (d.price ?? 0) <= hi);
   const ids = new Set(shown.map(d => d.id));
   if (list) list.querySelectorAll(".card").forEach(c => { c.hidden = !ids.has(c.dataset.id); });
@@ -174,18 +178,25 @@ function apply() {
   bind("price-min", lo > 0 ? money(lo) : "No min");
   bind("price-max", hi < top ? money(hi) : "No max");
   bind("price-summary", lo > 0 && hi < top ? `${k(lo)} – ${k(hi)}` : lo > 0 ? `From ${k(lo)}` : hi < top ? `Up to ${k(hi)}` : "Any price");
-  form.toggleAttribute("data-active", ["station", "region", "beds", "baths"].some(n => f[n]) || lo > 0 || hi < top);
+  bind("bedbath-summary", !combos.length ? "Any beds / baths" : combos.length === 1 ? bedbathLabel(combos[0]) : `${combos.length} selected`);
+  form.toggleAttribute("data-active", ["station", "region"].some(n => f[n]) || combos.length > 0 || lo > 0 || hi < top);
   saveFilters();
-  const noun = PAGE === "map" ? "listings" : "entries on record";
-  bind("count", shown.length === ROWS.length ? `${ROWS.length} ${noun}` : `${shown.length} of ${ROWS.length} ${noun}`);
+  bind("count", shown.length === ROWS.length ? `Showing ${ROWS.length} listings`
+                                              : `Showing ${shown.length} out of ${ROWS.length} listings`);
 }
 
 function initFilters(rows) {
   ROWS = rows;
   const uniq = key => [...new Set(rows.map(d => d[key]).filter(v => v != null))].sort((a, b) => a < b ? -1 : 1);
   addOptions("region", uniq("region"));
-  addOptions("beds", uniq("bedrooms"));
-  addOptions("baths", uniq("bathrooms"));
+  const keys = [...new Set(rows.map(bedbathKey))].filter(x => !x.includes("?"))
+    .sort((a, b) => a.split("-").map(Number).reduce((s, n, i) => s || n - b.split("-").map(Number)[i], 0));
+  $('[data-options="bedbath"]').replaceChildren(...keys.map(key => {
+    const label = Object.assign(document.createElement("label"), { className: "bedbath__option" });
+    label.append(Object.assign(document.createElement("input"), { type: "checkbox", name: "bedbath", value: key }),
+                 document.createTextNode(bedbathLabel(key)));
+    return label;
+  }));
   const top = Math.ceil(Math.max(0, ...rows.map(d => d.price || 0)) / 100) * 100;
   for (const n of ["pmin", "pmax"]) form.elements[n].max = top;
   form.elements.pmax.value = form.elements.pmax.defaultValue = top;
@@ -198,13 +209,17 @@ function initFilters(rows) {
 // The same filters carry between the home page and the map (saved in this browser).
 const FILTER_KEY = "registry.filters";
 function saveFilters() {
-  try { localStorage.setItem(FILTER_KEY, JSON.stringify(Object.fromEntries(new FormData(form)))); } catch {}
+  const data = Object.fromEntries(new FormData(form));
+  data.bedbath = new FormData(form).getAll("bedbath");
+  try { localStorage.setItem(FILTER_KEY, JSON.stringify(data)); } catch {}
 }
 function restoreFilters() {
   let saved;
   try { saved = JSON.parse(localStorage.getItem(FILTER_KEY) || "null"); } catch {}
   if (!saved) return;
+  for (const box of form.querySelectorAll('[name="bedbath"]')) box.checked = (saved.bedbath || []).includes(box.value);
   for (const [name, value] of Object.entries(saved)) {
+    if (name === "bedbath") continue;
     const el = form.elements[name];
     if (!el) continue;
     if (el.tagName === "SELECT" && ![...el.options].some(o => o.value === value)) continue;
@@ -290,7 +305,8 @@ function initMap(rows) {
     map.addSource("stations", { type: "geojson", data: { type: "FeatureCollection", features: stations.map(s =>
       ({ type: "Feature", properties: { name: s.name }, geometry: { type: "Point", coordinates: [s.lng, s.lat] } })) } });
     map.addLayer({ id: "stations", type: "symbol", source: "stations",
-      layout: { "icon-image": "path-station", "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-ignore-placement": true } });
+      layout: { "icon-image": "path-station", "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-ignore-placement": true } },
+      "cluster-halo");   // beneath every listing layer, so house pins and clusters draw on top
     const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: [0, -38], className: "station-tip" });
     map.on("mouseenter", "stations", e => tip.setLngLat(e.features[0].geometry.coordinates)
       .setText(`${e.features[0].properties.name} PATH station`).addTo(map));

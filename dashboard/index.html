@@ -18,7 +18,6 @@
   <main class="page">
     <header class="masthead">
       <h1 class="masthead__title">The Property Registry</h1>
-      <p class="masthead__count"><output data-bind="count">Loading&hellip;</output></p>
     </header>
 
     <div class="filter-bar">
@@ -63,17 +62,11 @@
             <option value="">All neighborhoods</option>
           </select>
         </div>
-        <div class="filter">
-          <label class="filter__label" for="f-beds">Bedrooms</label>
-          <select class="filter__control" id="f-beds" name="beds" data-options="beds">
-            <option value="">Any beds</option>
-          </select>
-        </div>
-        <div class="filter">
-          <label class="filter__label" for="f-baths">Bathrooms</label>
-          <select class="filter__control" id="f-baths" name="baths" data-options="baths">
-            <option value="">Any baths</option>
-          </select>
+        <div class="filter bedbath">
+          <span class="filter__label" id="bedbath-label">Beds / Baths</span>
+          <button type="button" class="filter__control bedbath__toggle" popovertarget="bedbath-menu"
+                  aria-describedby="bedbath-label"><output data-bind="bedbath-summary">Any beds / baths</output></button>
+          <fieldset class="bedbath__menu" id="bedbath-menu" popover aria-label="Beds and baths (choose any)" data-options="bedbath"></fieldset>
         </div>
         <button type="reset" class="filters__reset">Clear filters</button>
       <div class="filter sort">
@@ -90,6 +83,8 @@
       </div>
       </form>
     </div>
+
+    <p class="results-count"><output data-bind="count">Loading&hellip;</output></p>
 
     <section class="listings" aria-label="Listings" data-role="list">
       <p class="listings__empty">No listings match these filters.</p>
