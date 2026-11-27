@@ -60,6 +60,12 @@
                 aria-describedby="bedbath-label"><output data-bind="bedbath-summary">Any beds / baths</output></button>
         <fieldset class="bedbath__menu" id="bedbath-menu" popover aria-label="Beds and baths (choose any)" data-options="bedbath"></fieldset>
       </div>
+      <div class="filter srcfilter">
+        <span class="filter__label" id="source-label">Source</span>
+        <button type="button" class="filter__control srcfilter__toggle" popovertarget="source-menu"
+                aria-describedby="source-label"><output data-bind="source-summary">All sources</output></button>
+        <fieldset class="bedbath__menu srcfilter__menu" id="source-menu" popover aria-label="Sources (choose any)" data-options="source"></fieldset>
+      </div>
       <button type="reset" class="filters__reset">Clear filters</button>
     </form>
     </div>

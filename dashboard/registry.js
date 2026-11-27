@@ -154,9 +154,11 @@ const bedbathLabel = key => { const [b, a] = key.split("-"); return `${b} bd / $
 function apply() {
   const f = Object.fromEntries(new FormData(form));
   const combos = new FormData(form).getAll("bedbath");   // multi-select: any of the ticked combos
+  const sources = new FormData(form).getAll("source");
   const lo = Math.min(+f.pmin, +f.pmax), hi = Math.max(+f.pmin, +f.pmax), top = +form.elements.pmax.max;
   const others = ROWS.filter(d => (!f.station || d.path_station === f.station) && (!f.region || d.region === f.region) &&
-                                  (!combos.length || combos.includes(bedbathKey(d))));
+                                  (!combos.length || combos.includes(bedbathKey(d))) &&
+                                  (!sources.length || sources.includes(d.source)));
   const shown = others.filter(d => (d.price ?? 0) >= lo && (d.price ?? 0) <= hi);
   const ids = new Set(shown.map(d => d.id));
   if (list) list.querySelectorAll(".card").forEach(c => { c.hidden = !ids.has(c.dataset.id); });
@@ -182,6 +184,9 @@ function apply() {
   const isDefault = boxes.every(b => b.checked === b.defaultChecked);
   bind("bedbath-summary", isDefault ? "2+ beds" : !combos.length || combos.length === boxes.length ? "Any beds / baths"
                         : combos.length === 1 ? bedbathLabel(combos[0]) : `${combos.length} selected`);
+  const srcBoxes = [...form.querySelectorAll('[name="source"]')];
+  bind("source-summary", !sources.length || sources.length === srcBoxes.length ? "All sources"
+                       : sources.length === 1 ? SITE_NAMES[sources[0]] || sources[0] : `${sources.length} sources`);
   form.toggleAttribute("data-active", ["station", "region"].some(n => f[n]) || !isDefault || lo > 0 || hi < top);
   saveFilters();
   bind("count", `Showing ${shown.length} listing${shown.length === 1 ? "" : "s"}`);
@@ -210,8 +215,15 @@ function initFilters(rows) {
   // "Clear filters" clears everything, including Beds/Baths (every combination, 1-beds too).
   // Only a first visit starts at the "2+ beds" default.
   form.addEventListener("reset", () => setTimeout(() => {
-    form.querySelectorAll('[name="bedbath"]').forEach(b => { b.checked = true; });
+    form.querySelectorAll('[name="bedbath"], [name="source"]').forEach(b => { b.checked = true; });
     apply();
+  }));
+  $('[data-options="source"]').replaceChildren(...[...new Set(rows.map(d => d.source).filter(Boolean))].sort().map(s => {
+    const label = Object.assign(document.createElement("label"), { className: "bedbath__option" });
+    const box = Object.assign(document.createElement("input"), { type: "checkbox", name: "source", value: s });
+    box.checked = box.defaultChecked = true;
+    label.append(box, document.createTextNode(SITE_NAMES[s] || s));
+    return label;
   }));
   restoreFilters();
 }
@@ -221,16 +233,19 @@ const FILTER_KEY = "registry.filters.v2";   // v2: Beds/Baths defaults to "2+ be
 function saveFilters() {
   const data = Object.fromEntries(new FormData(form));
   data.bedbath = new FormData(form).getAll("bedbath");
+  data.source = new FormData(form).getAll("source");
   try { localStorage.setItem(FILTER_KEY, JSON.stringify(data)); } catch {}
 }
 function restoreFilters() {
   let saved;
   try { saved = JSON.parse(localStorage.getItem(FILTER_KEY) || "null"); } catch {}
   if (!saved) return;
+  if (Array.isArray(saved.source))
+    for (const box of form.querySelectorAll('[name="source"]')) box.checked = saved.source.includes(box.value);
   if (Array.isArray(saved.bedbath))
     for (const box of form.querySelectorAll('[name="bedbath"]')) box.checked = saved.bedbath.includes(box.value);
   for (const [name, value] of Object.entries(saved)) {
-    if (name === "bedbath") continue;
+    if (name === "bedbath" || name === "source") continue;
     const el = form.elements[name];
     if (!el) continue;
     if (el.tagName === "SELECT" && ![...el.options].some(o => o.value === value)) continue;

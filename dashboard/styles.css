@@ -513,7 +513,11 @@ html:has(.detail[open]) { overflow: hidden; }
 .bedbath__option:has(:checked) { color: var(--accent); }
 .bedbath__option input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .map-filters .bedbath__toggle { min-width: 150px; }
-@media (max-width: 560px) { .filters .bedbath { grid-column: 1 / -1; } .bedbath__toggle { min-width: 0; } }
+@media (max-width: 560px) { .bedbath__toggle, .srcfilter__toggle { min-width: 0; } }  /* Beds/Baths + Source share a row */
 
 /* "Showing N listings" line between the filters and the grid */
 .results-count { margin: 0; font-size: .78rem; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); }  /* same style the masthead count had */
+
+/* Source: same checklist popover as Beds / Baths, anchored to its own toggle */
+.srcfilter__toggle { anchor-name: --source-toggle; min-width: 140px; }
+.srcfilter__menu { position-anchor: --source-toggle; }
