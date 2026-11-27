@@ -178,11 +178,13 @@ function apply() {
   bind("price-min", lo > 0 ? money(lo) : "No min");
   bind("price-max", hi < top ? money(hi) : "No max");
   bind("price-summary", lo > 0 && hi < top ? `${k(lo)} – ${k(hi)}` : lo > 0 ? `From ${k(lo)}` : hi < top ? `Up to ${k(hi)}` : "Any price");
-  bind("bedbath-summary", !combos.length ? "Any beds / baths" : combos.length === 1 ? bedbathLabel(combos[0]) : `${combos.length} selected`);
-  form.toggleAttribute("data-active", ["station", "region"].some(n => f[n]) || combos.length > 0 || lo > 0 || hi < top);
+  const boxes = [...form.querySelectorAll('[name="bedbath"]')];
+  const isDefault = boxes.every(b => b.checked === b.defaultChecked);
+  bind("bedbath-summary", isDefault ? "2+ beds" : !combos.length || combos.length === boxes.length ? "Any beds / baths"
+                        : combos.length === 1 ? bedbathLabel(combos[0]) : `${combos.length} selected`);
+  form.toggleAttribute("data-active", ["station", "region"].some(n => f[n]) || !isDefault || lo > 0 || hi < top);
   saveFilters();
-  bind("count", shown.length === ROWS.length ? `Showing ${ROWS.length} listings`
-                                              : `Showing ${shown.length} out of ${ROWS.length} listings`);
+  bind("count", `Showing ${shown.length} listing${shown.length === 1 ? "" : "s"}`);
 }
 
 function initFilters(rows) {
@@ -193,7 +195,10 @@ function initFilters(rows) {
     .sort((a, b) => a.split("-").map(Number).reduce((s, n, i) => s || n - b.split("-").map(Number)[i], 0));
   $('[data-options="bedbath"]').replaceChildren(...keys.map(key => {
     const label = Object.assign(document.createElement("label"), { className: "bedbath__option" });
-    label.append(Object.assign(document.createElement("input"), { type: "checkbox", name: "bedbath", value: key }),
+    // default: every combination except 1-bedroom units (user ticks those in to see them)
+    const box = Object.assign(document.createElement("input"), { type: "checkbox", name: "bedbath", value: key });
+    box.checked = box.defaultChecked = !key.startsWith("1-");
+    label.append(box,
                  document.createTextNode(bedbathLabel(key)));
     return label;
   }));
@@ -207,7 +212,7 @@ function initFilters(rows) {
 }
 
 // The same filters carry between the home page and the map (saved in this browser).
-const FILTER_KEY = "registry.filters";
+const FILTER_KEY = "registry.filters.v2";   // v2: Beds/Baths defaults to "2+ beds"
 function saveFilters() {
   const data = Object.fromEntries(new FormData(form));
   data.bedbath = new FormData(form).getAll("bedbath");
@@ -217,7 +222,8 @@ function restoreFilters() {
   let saved;
   try { saved = JSON.parse(localStorage.getItem(FILTER_KEY) || "null"); } catch {}
   if (!saved) return;
-  for (const box of form.querySelectorAll('[name="bedbath"]')) box.checked = (saved.bedbath || []).includes(box.value);
+  if (Array.isArray(saved.bedbath))
+    for (const box of form.querySelectorAll('[name="bedbath"]')) box.checked = saved.bedbath.includes(box.value);
   for (const [name, value] of Object.entries(saved)) {
     if (name === "bedbath") continue;
     const el = form.elements[name];
