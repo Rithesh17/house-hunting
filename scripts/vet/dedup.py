@@ -102,6 +102,45 @@ def phone_key(r):
     return f"{digits}|{r['room_type']}" if len(digits) >= 10 else None
 
 
+_UNIT_RE = re.compile(r"(?:\b(?:apt|apartment|unit|suite|ste|fl|floor)\b\.?|#)\s*([\w-]+)", re.I)
+_ABBR = {"saint": "st", "street": "st", "avenue": "ave", "av": "ave", "boulevard": "blvd",
+         "place": "pl", "drive": "dr", "road": "rd", "fitzgerald": "f", "square": "sq"}
+
+
+def street_key(address):
+    """(house number, normalized street) — '420A Wayne St' == '420 Wayne Street',
+    'St. Paul's Ave' == 'Saint Pauls Avenue'. None when there's no leading number."""
+    a = (address or "").lower().split(",")[0]
+    a = _UNIT_RE.split(a)[0]
+    a = re.sub(r"[.'’]", "", a)
+    m = re.match(r"\s*(\d+)[a-z]?(?:-\d+[a-z]?)?\s+(.+)", a)
+    if not m:
+        return None
+    words = [_ABBR.get(w, w) for w in re.findall(r"[a-z0-9]+", m.group(2))]
+    return m.group(1), " ".join(words)
+
+
+def unit_no(address):
+    """Unit number from an address ('... Unit 4H' / '... #4H' / '... APT 1' -> '4h' / '1')."""
+    m = _UNIT_RE.findall(address or "")
+    return m[-1].lower() if m else None
+
+
+def compatible(a, b):
+    """Two listings can be the same unit only if their street addresses and unit
+    numbers don't contradict each other (missing on either side = no contradiction).
+    Brokers share one phone across many units and a building's units share coords,
+    so those keys alone must not fold different apartments together."""
+    if None not in (a["lat"], a["lng"], b["lat"], b["lng"]) and \
+            abs(a["lat"] - b["lat"]) + abs(a["lng"] - b["lng"]) > 0.003:      # ~250 m apart
+        return False
+    sa, sb = street_key(a["address"]), street_key(b["address"])
+    if sa and sb and sa != sb:
+        return False
+    ua, ub = unit_no(a["address"]), unit_no(b["address"])
+    return not (ua and ub and ua != ub)
+
+
 def _price_close(a, b, tol=PRICE_TOL):
     if not a or not b:
         return False
@@ -151,21 +190,25 @@ def main():
         cok = coord_only_key(r)
         if cok:
             by_coord_only[cok].append(r)
-    # Exact-match keys: union the whole group.
-    for group in (list(by_hash.values()) + list(by_addr.values())
-                  + list(by_coord.values()) + list(by_phone.values())):
+    rowmap = {r["id"]: r for r in rows}
+    # Identical photos: the same unit (or a scam ring re-using it) — union outright.
+    for group in by_hash.values():
         for other in group[1:]:
             uf.union(group[0], other)
+    # Address / coords / phone: union only pairs whose addresses + unit numbers agree.
+    for group in list(by_addr.values()) + list(by_coord.values()) + list(by_phone.values()):
+        for a, b in combinations(group, 2):
+            if compatible(rowmap[a], rowmap[b]):
+                uf.union(a, b)
     # Price-agnostic address/coord groups: union pairs whose prices are close (a
     # relist of the SAME unit at a slightly changed rent) — folds a price-changed
     # repost into the cluster of the post we may already have contacted.
     for group in list(by_addr_only.values()) + list(by_coord_only.values()):
         for a, b in combinations(group, 2):
-            if _price_close(a["price"], b["price"]):
+            if _price_close(a["price"], b["price"]) and compatible(a, b):
                 uf.union(a["id"], b["id"])
 
     clusters = defaultdict(list)
-    rowmap = {r["id"]: r for r in rows}
     for r in rows:
         clusters[uf.find(r["id"])].append(r["id"])
 
