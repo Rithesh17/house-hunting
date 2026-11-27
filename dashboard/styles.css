@@ -269,13 +269,15 @@ html:has(.detail[open]) { overflow: hidden; }
                   -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
 .icon-btn__icon--copy  { --icon: url("icons/copy.svg"); }
 .icon-btn__icon--share { --icon: url("icons/share.svg"); }
+.icon-btn__img { width: auto; height: 17px; }   /* Google Maps keeps its own colours */
+.icon-btn:not([href]):is(a) { display: none; }
 .icon-btn:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .icon-btn[data-copied]::after { content: "Copied"; position: absolute; top: calc(100% + 4px); left: 50%; translate: -50% 0;
             padding: 2px 6px; border-radius: 3px; background: var(--accent); color: var(--paper);
             font: 600 .7rem/1.3 var(--serif-text); white-space: nowrap; pointer-events: none; }
 .detail__address { margin: 0; color: var(--muted); font-size: .9rem; }
-/* city line with a "View in Google Maps" button at its right end */
+/* city line with copy / share / Google Maps buttons at its right end */
 .detail__address-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .detail__address-row .detail__address { flex: 1 1 auto; min-width: 0; }
 .detail__address-row .detail__actions { flex: none; }
@@ -283,7 +285,8 @@ html:has(.detail[open]) { overflow: hidden; }
              border-radius: 3px; color: var(--accent); font-size: .78rem; text-decoration: none; white-space: nowrap; }
 .maps-link:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .maps-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.maps-link__icon { width: auto; height: 1.15em; }
+.maps-link__icon { width: 1.15em; height: 1.15em; background: currentColor;   /* icons/map.svg, tinted */
+                   -webkit-mask: url("icons/map.svg") center / contain no-repeat; mask: url("icons/map.svg") center / contain no-repeat; }
 .maps-link:not([href]) { display: none; }
 .detail__section { display: flex; flex-direction: column; gap: 4px; }
 .detail__section:has(.detail__text:empty), .detail__section:has(.detail__flags:empty) { display: none; }

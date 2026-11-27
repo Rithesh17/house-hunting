@@ -22,7 +22,7 @@
         <header class="detail__heading">
           <div class="detail__title-row">
             <h2 class="detail__title" id="detail-title" data-slot="street"></h2>
-            <a class="maps-link" data-slot="maps" target="_blank" rel="noopener">View in Maps<img class="maps-link__icon" src="/icons/google-maps.svg" alt="" width="12" height="17" /></a>
+            <a class="maps-link" data-slot="map_page">View in Map<span class="maps-link__icon" aria-hidden="true"></span></a>
           </div>
           <div class="detail__address-row">
             <p class="detail__address" data-slot="locality"></p>
@@ -33,6 +33,9 @@
               <button type="button" class="icon-btn" data-action="share-link" aria-label="Copy link to this listing" title="Copy link to this listing">
                 <span class="icon-btn__icon icon-btn__icon--share" aria-hidden="true"></span>
               </button>
+              <a class="icon-btn" data-slot="maps" target="_blank" rel="noopener" aria-label="Open in Google Maps" title="Open in Google Maps">
+                <img class="icon-btn__img" src="/icons/google-maps.svg" alt="" width="12" height="17" />
+              </a>
             </div>
           </div>
         </header>

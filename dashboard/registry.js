@@ -54,6 +54,9 @@ function fillSlots(root, d) {
       const q = d.address || (d.lat != null && d.lng != null ? `${d.lat},${d.lng}` : "");
       if (q) el.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
       else el.removeAttribute("href");
+    } else if (key === "map_page") {   // our own map, opened on this listing (not shown on the map itself)
+      if (PAGE !== "map" && d.lat != null) el.href = `/map/?id=${encodeURIComponent(d.id)}`;
+      else el.removeAttribute("href");
     } else if (key === "region_link") {   // neighborhood name -> its section of the article
       el.textContent = d.region || ""; el.href = `/neighborhood/#${slug(d.region)}`;
     } else if (key === "permalink") el.href = `?id=${encodeURIComponent(d.id)}`;
@@ -70,7 +73,9 @@ const linkedId = () => new URLSearchParams(location.search).get("id") ||
 let current = null;   // listing shown in the dialog (for the copy / share buttons)
 
 function openDetail(d, push = true) {
-  if (push) history.pushState({ id: d.id }, "", `?id=${encodeURIComponent(d.id)}`);
+  // Switching listings while the card is open replaces the entry, so closing returns to
+  // the page instead of re-opening the previous listing.
+  if (push) history[detail.open && history.state?.id ? "replaceState" : "pushState"]({ id: d.id }, "", `?id=${encodeURIComponent(d.id)}`);
   current = d;
   fillSlots(detail, d);
   detail.scrollTop = 0;
@@ -92,9 +97,28 @@ function syncFromUrl() {
 }
 
 function wireDetail() {
+// Map: the card sits beside a live map, so a click elsewhere must not light-dismiss it (a
+// click on another pin would close it and its history step would then close the new card).
+// It closes with its ✕ / Esc, or a click on empty map (see initMap).
+if (PAGE === "map") detail.setAttribute("closedby", "closerequest");
+// Navbar links work even while the card is open: on the list page the modal makes the navbar
+// unclickable, so a click landing on a navbar link navigates there directly, skipping the
+// card's history step-back (which would otherwise race the navigation).
+let leaving = false;
+document.addEventListener("pointerdown", e => {   // pointerdown: before the modal's light-dismiss
+  if (!detail.open || e.button !== 0) return;
+  const link = [...document.querySelectorAll(".navbar a[href]")].find(a => {   // inert under a modal,
+    const r = a.getBoundingClientRect();                                        // so test the geometry
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  });
+  if (!link) return;
+  e.preventDefault(); e.stopPropagation();
+  leaving = true;
+  location.href = link.href;
+}, true);
 detail.addEventListener("close", () => {
   if (map?.getLayer("pin-selected")) map.setFilter("pin-selected", ["==", ["get", "id"], ""]);
-  if (!linkedId()) return;
+  if (leaving || !linkedId()) return;
   if (history.state?.id) history.back();             // opened here: step back to the list
   else history.replaceState(null, "", location.pathname);  // arrived via a shared link
 });
@@ -230,23 +254,30 @@ function initFilters(rows) {
 }
 
 // The same filters carry between the home page and the map (saved in this browser).
-const FILTER_KEY = "registry.filters.v2";   // v2: Beds/Baths defaults to "2+ beds"
+// Checklists save what the viewer CHANGED from the default (ticked or unticked), so an
+// option that appears later (a new source, a new bed/bath combo) starts at its default.
+const FILTER_KEY = "registry.filters.v3";   // v3: checklists store changes from the default
+const CHECKLISTS = ["bedbath", "source"];
 function saveFilters() {
   const data = Object.fromEntries(new FormData(form));
-  data.bedbath = new FormData(form).getAll("bedbath");
-  data.source = new FormData(form).getAll("source");
+  for (const name of CHECKLISTS) {
+    const boxes = [...form.querySelectorAll(`[name="${name}"]`)];
+    data[name] = { on: boxes.filter(b => b.checked && !b.defaultChecked).map(b => b.value),
+                   off: boxes.filter(b => !b.checked && b.defaultChecked).map(b => b.value) };
+  }
   try { localStorage.setItem(FILTER_KEY, JSON.stringify(data)); } catch {}
 }
 function restoreFilters() {
   let saved;
   try { saved = JSON.parse(localStorage.getItem(FILTER_KEY) || "null"); } catch {}
   if (!saved) return;
-  if (Array.isArray(saved.source))
-    for (const box of form.querySelectorAll('[name="source"]')) box.checked = saved.source.includes(box.value);
-  if (Array.isArray(saved.bedbath))
-    for (const box of form.querySelectorAll('[name="bedbath"]')) box.checked = saved.bedbath.includes(box.value);
+  for (const name of CHECKLISTS) {
+    const { on = [], off = [] } = saved[name] || {};
+    for (const box of form.querySelectorAll(`[name="${name}"]`))
+      box.checked = on.includes(box.value) || (box.defaultChecked && !off.includes(box.value));
+  }
   for (const [name, value] of Object.entries(saved)) {
-    if (name === "bedbath" || name === "source") continue;
+    if (CHECKLISTS.includes(name)) continue;
     const el = form.elements[name];
     if (!el) continue;
     if (el.tagName === "SELECT" && ![...el.options].some(o => o.value === value)) continue;
@@ -288,13 +319,33 @@ function initList(rows) {
 // MapLibre. Zoomed out, nearby listings merge into a numbered cluster; zoomed in, each
 // listing is a pin that opens the detail panel. Clustering is MapLibre's built-in GeoJSON
 // clustering, so only the visible clusters/pins are drawn.
-function initMap(rows) {
+// The free base style compares tile values that some features lack (a POI's "rank", a
+// building's height); each miss logs "Expected value to be of type number, but found null".
+// Patch the style before use so a missing value counts as 0.
+async function baseStyle() {
+  const style = await fetch("https://tiles.openfreemap.org/styles/liberty").then(r => r.json());
+  const num = x => Array.isArray(x) && x[0] === "get" ? ["to-number", x, 0] : x;
+  const fix = e => !Array.isArray(e) ? e
+    : ["<", "<=", ">", ">="].includes(e[0]) ? [e[0], ...e.slice(1).map(num)] : e.map(fix);
+  for (const layer of style.layers) {
+    if (layer.filter) layer.filter = fix(layer.filter);
+    for (const k of ["fill-extrusion-height", "fill-extrusion-base"])
+      if (layer.paint?.[k]) layer.paint[k] = ["coalesce", layer.paint[k], 0];
+  }
+  return style;
+}
+
+async function initMap(rows) {
   const gold = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#c9a45c";
   const navy = getComputedStyle(document.documentElement).getPropertyValue("--paper").trim() || "#101c2e";
   const placed = rows.filter(d => d.lat != null && d.lng != null);
-  map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/liberty",
+  map = new maplibregl.Map({ container: "map", style: await baseStyle(),
                              center: [-74.045, 40.727], zoom: 12.5, attributionControl: { compact: true } });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+  // POI icons the base style names but its sprite sheet lacks (office, gate, ...): draw nothing.
+  map.on("styleimagemissing", e => {
+    if (!map.hasImage(e.id)) map.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
+  });
   map.on("load", async () => {
     const icon = Object.assign(new Image(64, 84), { src: "/icons/map-pin.svg" });
     await icon.decode();
@@ -320,6 +371,10 @@ function initMap(rows) {
     });
     map.on("click", "pins", e => openDetail(byId.get(e.features[0].properties.id)));
     map.on("click", "pin-selected", e => openDetail(byId.get(e.features[0].properties.id)));
+    map.on("click", e => {   // empty map closes the card
+      if (detail.open && !map.queryRenderedFeatures(e.point, { layers: ["pins", "pin-selected", "clusters"] }).length)
+        detail.close();
+    });
     for (const l of ["clusters", "pins", "pin-selected"]) {
       map.on("mouseenter", l, () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", l, () => { map.getCanvas().style.cursor = ""; });
