@@ -54,6 +54,9 @@ function fillSlots(root, d) {
       const q = d.address || (d.lat != null && d.lng != null ? `${d.lat},${d.lng}` : "");
       if (q) el.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
       else el.removeAttribute("href");
+    } else if (key === "home_link") {   // map card: the name opens the full card on the main page
+      if (PAGE === "map") el.href = `/?id=${encodeURIComponent(d.id)}`;
+      else el.removeAttribute("href");
     } else if (key === "map_page") {   // our own map, opened on this listing (not shown on the map itself)
       if (PAGE !== "map" && d.lat != null) el.href = `/map/?id=${encodeURIComponent(d.id)}`;
       else el.removeAttribute("href");
