@@ -73,7 +73,8 @@ def objective_reject_reason(*, image_count, lat, lng, price=None,
         # Non-legacy region profile: its `bounds` box is the objective gate.
         if not common.in_region_bounds(lat, lng):
             return f"outside target area (coords {lat:.3f},{lng:.3f})"
-        return None
+        import geo
+        return geo.beyond_path_range(lat, lng)
     if lat is not None and lng is not None:
         in_sf = (SF_LAT[0] <= lat <= SF_LAT[1] and SF_LNG[0] <= lng <= SF_LNG[1])
         in_berk = (BERKELEY_LAT[0] <= lat <= BERKELEY_LAT[1]

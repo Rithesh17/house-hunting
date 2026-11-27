@@ -215,6 +215,14 @@ This is the full cycle. Run it end to end:
    Chrome detection); headful is REQUIRED — chromerpc backs the by-hand Zumper/Zillow/
    Apartments detail gather, the CL contact reveal, and Stage-3 flagging. `--no-browser`
    skips the auto-launch.
+1a'. **Availability check — every refresh, every live listing.** A listing that is
+   gone or no longer available must leave the dashboard. Craigslist: `check_links.py`
+   (scripted, in refresh.py). Zumper: `fetch_zumper.py` marks any active row whose
+   listing is missing from the freshly pulled map pins as `removed` (scripted). Zillow
+   + Apartments.com: BY HAND in chromerpc (bot-walled) — open each active row's URL one
+   at a time; if the page shows Off market / no longer available / rented / a
+   home-value page instead of a rental (Zillow "ghost" listing) →
+   `db.set_status(conn, pid, "removed")` with a reject_reason saying why.
 1b. **Manual gather — BY HAND via headful chromerpc, NO scripts** (see
    `MANUAL_SOURCES.md` + **BROWSER = MANUAL, ALWAYS**). Two things, same one-step-at-a-
    time, screenshot-every-step discipline: (a) **Zillow + Apartments.com from scratch**
@@ -284,7 +292,12 @@ This is the full cycle. Run it end to end:
    source here.
 4b. `py scripts/publish/purge_db.py --execute` — DELETE rejected/removed + low-trust(<40) +
    unsafe-area rows (blocklisted so they don't re-surface), keeping ok-area trust≥40.
-   Keeps the DB + dashboard to only what's worth seeing.
+   **The local DB mirrors the dashboard (user, 2026-11-27):** after each refresh's
+   vetting, everything not on the dashboard is purged; Supabase is the managed set.
+   The blocklist means purged ids are never re-pulled, re-detailed or re-vetted (this
+   is what saves the Zillow/Zumper page visits). Objective gates also run before any
+   download: the profile's `max_path_miles` (1 mile from a Midtown PATH station) in
+   `filters.objective_reject_reason` and the Zumper pin prefilter.
 4c. **Stage-1 contact reveal — BY HAND, ALL kept CL (not just the ones we email).**
    Once vetting has settled the good listings, reveal the reply relay (+ any phone) for
    EVERY surviving `vetted` Craigslist row so the dashboard carries contact info for all

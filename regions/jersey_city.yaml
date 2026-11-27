@@ -38,9 +38,11 @@ center: [40.7270, -74.0340]           # Newport PATH / Newport Centre (map defau
 # Objective in-area gate: Downtown JC (Paulus Hook -> Newport) + Journal Square /
 # McGinley + the Heights + Hoboken + Weehawken + Union City / West New York (south
 # part). South edge 40.703 keeps Greenville / most of Bergen-Lafayette out.
+# Tight box = every point within 1 mile (max_path_miles) of a Midtown PATH station
+# (Journal Sq, Grove St, Newport, Hoboken), so pulls never fetch what can't qualify.
 bounds:
-  lat: [40.695, 40.795]
-  lng: [-74.110, -73.985]
+  lat: [40.704, 40.750]
+  lng: [-74.083, -74.009]
 # Hudson River cut (south->north, midway between the NJ and Manhattan shores): any
 # point EAST of this line is Manhattan -> out of region, even inside `bounds`.
 # Checked: Exchange Pl / Hoboken / Port Imperial / WNY = in; BPC / Chelsea / Hudson
@@ -119,20 +121,20 @@ crime_model:
 craigslist:
   site: https://newyork.craigslist.org
   subarea: jsy                # NYC site, "new jersey" subarea
-  # WIDE radius around Newport (covers all of JC + Hoboken + Weehawken + Union City /
-  # WNY). The radius crosses the Hudson, so NY posts come in too: discovery drops the
-  # ones that SAY NY (drop_cities), the coords gate (bounds + east_shoreline) drops the
-  # rest after detail.
-  params: { postal: "07310", search_distance: 6 }
+  # 3 mi around Newport covers the whole 1-mile PATH zone (Journal Sq's far side is
+  # ~2.5 mi out) without pulling Union City / WNY. NY posts that still come in are
+  # dropped by drop_cities / the coords gate (bounds + east_shoreline).
+  params: { postal: "07310", search_distance: 3 }
   # CL's search page silently caps at ~336 results per query, so pull in price slices
   # (fetch_listings warns if a slice comes back near the cap -> split it finer).
-  price_slices: [[0, 800], [801, 1200], [1201, 1600], [1601, 1900], [1901, 2100], [2101, 2300],
+  # Floor $900: below it the results are rooms / shares (out of scope), never a whole unit.
+  price_slices: [[900, 1200], [1201, 1600], [1601, 1900], [1901, 2100], [2101, 2300],
                  [2301, 2500], [2501, 2800], [2801, 3100], [3101, 3500], [3501, 4000],
                  [4001, 4500], [4501, 5000]]
 zumper:
-  box: { maxLat: 40.795, minLat: 40.695, maxLng: -73.985, minLng: -74.110 }
+  box: { maxLat: 40.750, minLat: 40.704, maxLng: -74.009, minLng: -74.083 }   # = bounds
   url: jersey-city-nj
-  urls: [jersey-city-nj, hoboken-nj, weehawken-nj, union-city-nj, west-new-york-nj]
+  urls: [jersey-city-nj, hoboken-nj]
   page: https://www.zumper.com/apartments-for-rent/jersey-city-nj
 # Manual (by-hand chromerpc) sources. Research 2026-11-25: StreetEasy is the dominant
 # NYC-metro rental site and covers JC (~2,200 rentals) + Hoboken (broker/small-building
@@ -142,15 +144,12 @@ manual_sources:
   streeteasy:
     - https://streeteasy.com/for-rent/jersey-city
     - https://streeteasy.com/for-rent/hoboken
-    - https://streeteasy.com/for-rent/weehawken
   zillow:
     - https://www.zillow.com/jersey-city-nj/rentals/
     - https://www.zillow.com/hoboken-nj/rentals/
-    - https://www.zillow.com/weehawken-nj/rentals/
   apartments:
     - https://www.apartments.com/jersey-city-nj/under-5000/
     - https://www.apartments.com/hoboken-nj/under-5000/
-    - https://www.apartments.com/weehawken-nj/under-5000/
 
 # --- stage-2 research ---------------------------------------------------------------
 owner_lookup: none            # DataSF assessor roll is SF-only -> owner check neutral
@@ -159,6 +158,9 @@ owner_lookup: none            # DataSF assessor roll is SF-only -> owner check n
 # Each listing's `area` shows its nearest Manhattan-bound PATH station. These labels are
 # display-only: geo.classify ignores them for the safety-tier name match (the tier comes
 # from coords + the real neighbourhood text).
+# Walkability rule (user, 2026-11-27): only listings within this many straight-line miles
+# of a Midtown PATH station are kept; scripts gate on it (filters + Zumper prefilter).
+max_path_miles: 1.0
 # `midtown`: has PATH service to Midtown (33rd St). Exchange Place is WTC-only.
 # Coordinates: OpenStreetMap PATH station nodes (operator "Port Authority Trans-Hudson",
 # network PATH), checked 2026-11-27; the earlier hand-entered points were 46-133 m off.

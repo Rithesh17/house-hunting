@@ -115,6 +115,15 @@ on a later run — never loop.
   TripaLink, Berkeley Group, Ace, Wesley House, etc. — per-bed prices = shared, drop)
   and **Tenderloin/SRO** studios (avoid area). Expect **few or zero keeps**. That's fine.
 
+## Availability re-check — every refresh (Zillow + Apartments.com, BY HAND)
+Bot-walled sources can't be checked by a script, so each refresh walks every ACTIVE
+Zillow / Apartments.com row (status not rejected/removed) one page at a time: navigate
+→ wait → screenshot → read. Mark it `removed` (with a reject_reason) when the page is
+Off market, "no longer available", rented, or a home-value page instead of a rental
+(Zillow keeps ghost listings up after the unit is gone). For building rows, removed
+only when no in-scope unit is listed any more. Craigslist (`check_links.py`) and
+Zumper (missing from the live map pins, in `fetch_zumper.py`) are checked by script.
+
 ## Zumper detail — list via API, detail BY HAND (bounded, never hangs)
 Zumper is not bot-walled at the LIST level — its map API is reliable — so unlike
 Zillow/Apartments we DO use a script for the list, but ONLY the list. `refresh.py`

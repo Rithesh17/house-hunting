@@ -224,6 +224,26 @@ def _crime_tier(lat, lng, m) -> dict:
     return {"area_tier": tier, "area_name": place["area"], "unsafe": tier == "avoid", "violent_nearby": n}
 
 
+def nearest_midtown_path(lat, lng) -> tuple[str | None, float | None]:
+    """(station name, straight-line miles) to the nearest PATH station with Midtown
+    service (profile `path_stations`, `midtown: true`)."""
+    stations = [s for s in (common.cached_config()["region"].get("path_stations") or []) if s.get("midtown")]
+    if lat is None or lng is None or not stations:
+        return None, None
+    best = min(stations, key=lambda s: haversine_km(lat, lng, s["lat"], s["lng"]))
+    return best["name"], round(haversine_km(lat, lng, best["lat"], best["lng"]) / 1.609344, 2)
+
+
+def beyond_path_range(lat, lng) -> str | None:
+    """Reject reason when coords are farther than the profile's `max_path_miles` from a
+    Midtown PATH station (the user's walkability rule), else None."""
+    limit = common.cached_config()["region"].get("max_path_miles")
+    if not limit or lat is None or lng is None:
+        return None
+    name, mi = nearest_midtown_path(lat, lng)
+    return f">{limit} mi from Manhattan-bound PATH ({name} {mi} mi)" if mi is not None and mi > limit else None
+
+
 def classify(lat, lng, area_text: str | None = None,
              place_name: str | None = None) -> dict:
     """Return {area_tier, area_name, unsafe}; area_tier is 'avoid' | 'caution' | 'ok'.

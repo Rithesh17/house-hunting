@@ -238,6 +238,8 @@ def _profile_prefilter(p: dict, prof: dict) -> str | None:
         return "out of region"
     if geo.classify(lat, lng, p.get("neighborhood_name") or "")["area_tier"] == "avoid":
         return "avoid area"
+    if geo.beyond_path_range(lat, lng):
+        return "beyond PATH range"
     caps = prof.get("price_caps") or {}
     if caps and p.get("min_price"):
         mb = p.get("max_bedrooms")
@@ -248,6 +250,32 @@ def _profile_prefilter(p: dict, prof: dict) -> str | None:
             if cap and p["min_price"] > cap:
                 return "over type cap"
     return None
+
+
+PROTECTED_STATUS = ("contacted", "interested")   # outreach history: never auto-removed
+
+
+def prune_missing(conn, live_pins: list) -> int:
+    """Mark Zumper rows 'removed' when their listing is no longer among the live map
+    pins: Zumper drops a pin as soon as the listing comes off the market, so this is a
+    complete availability check from data the pull already fetched (no extra requests).
+    Skipped when the pull looks incomplete, so an API hiccup can't wipe the dashboard."""
+    live = {f"z{p['listing_id']}" for p in live_pins}
+    active = conn.execute(
+        "SELECT id FROM listings WHERE source='zumper' AND status NOT IN "
+        "('rejected','removed','contacted','interested')").fetchall()
+    gone = [r["id"] for r in active if r["id"] not in live]
+    if active and len(gone) > 0.5 * len(active):
+        print(f"  ! {len(gone)}/{len(active)} active Zumper rows missing from the pins - "
+              f"looks like an incomplete pull, not pruning")
+        return 0
+    for pid in gone:
+        db.set_status(conn, pid, "removed")
+        conn.execute("UPDATE listings SET reject_reason=? WHERE id=?",
+                     ("no longer on Zumper (pin gone)", pid))
+    conn.commit()
+    print(f"  {len(gone)} Zumper listing(s) no longer live -> removed")
+    return len(gone)
 
 
 def pull_region(conn, cfg, region_key, sess) -> int:
@@ -276,6 +304,7 @@ def pull_region(conn, cfg, region_key, sess) -> int:
     for slug in reg.get("urls", [reg["url"]]):
         collect(s, reg["box"], 100, 0, pins, seen, slug)
     print(f"  {len(pins)} unique pins in {reg['label']}")
+    prune_missing(conn, pins)
 
     new = 0
     skipped = {}

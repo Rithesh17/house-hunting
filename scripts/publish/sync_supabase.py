@@ -118,19 +118,7 @@ def walk_url(lat, lng, address: str | None) -> str | None:
             f"&origin={st['lat']},{st['lng']}&destination={quote(dest)}")
 
 
-def nearest_midtown_path(lat, lng) -> tuple[str | None, float | None]:
-    """Nearest PATH station with Midtown service (profile `path_stations`, midtown: true)."""
-    stations = [s for s in (common.cached_config()["region"].get("path_stations") or []) if s.get("midtown")]
-    if lat is None or lng is None or not stations:
-        return None, None
-    def miles(s):
-        r = 3958.8
-        p1, p2 = math.radians(lat), math.radians(s["lat"])
-        a = (math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2)
-             * math.sin(math.radians(s["lng"] - lng) / 2) ** 2)
-        return 2 * r * math.asin(math.sqrt(a))
-    best = min(stations, key=miles)
-    return best["name"], round(miles(best), 2)
+nearest_midtown_path = geo.nearest_midtown_path
 
 
 def write_path_stations() -> None:
