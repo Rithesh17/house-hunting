@@ -31,7 +31,7 @@ button, input, select, output { font: inherit; color: inherit; }
 .filters__reset { padding: 7px 4px; background: none; border: 0; color: var(--muted); font-style: italic;
                   text-decoration: underline; cursor: pointer; }
 .filters__reset:hover { color: var(--ink); }
-.filters:not([data-active]) .filters__reset { display: none; }  /* only when a filter is set */
+/* Clear filters is always shown */
 .filters__reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* a single filter (label + control); works anywhere ------------------------------ */

@@ -207,7 +207,12 @@ function initFilters(rows) {
   form.elements.pmax.value = form.elements.pmax.defaultValue = top;
   bind("price-top", k(top));
   form.addEventListener("input", apply);
-  form.addEventListener("reset", () => setTimeout(apply));
+  // "Clear filters" clears everything, including Beds/Baths (every combination, 1-beds too).
+  // Only a first visit starts at the "2+ beds" default.
+  form.addEventListener("reset", () => setTimeout(() => {
+    form.querySelectorAll('[name="bedbath"]').forEach(b => { b.checked = true; });
+    apply();
+  }));
   restoreFilters();
 }
 
