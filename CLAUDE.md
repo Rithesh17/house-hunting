@@ -8,9 +8,13 @@ for the mechanical work and personally do the **vision vetting + fit ranking**.
 ## Regions — READ FIRST (which city is this run for?)
 The search region is a **profile**: `regions/<slug>.yaml`, selected by
 `config.yaml` → `active_region` (or `$HH_REGION` for one run). **Active default:
-`menlo_park`** (Menlo Park, Atherton, Palo Alto, Redwood City, Portola Valley/Ladera;
-East Palo Alto + North Fair Oaks = avoid, Belle Haven = caution; budget $2,000,
-surface cap $2,300 with over-$2,000 flagged "over budget"; set 2026-11-06).
+`jersey_city`** (set 2026-11-25; fresh start — both DBs cleared): Newport / Downtown JC,
+the Heights, Journal Square, Hoboken, Weehawken, Union City, West New York (Greenville +
+Bergen-Lafayette = avoid; JSQ/McGinley/West Side/Union City/WNY = caution). Current user
+focus (2026-11-27): **whole 2BR/2BA only, ≤ $4,200** (≤ $5,000 only if exceptional),
+**≤ 1 mile from a Manhattan-bound PATH station**, posted/updated **≤ 30 days** on every
+source; each listing's `area` = its nearest PATH station (display label only — the
+safety tier ignores it). Earlier profiles: `menlo_park` (2026-11-06), `sf` (legacy).
 - When the user asks for a **new city/region**, follow **`regions/README.md`**:
   gather city + nearby towns, areas to avoid, budget/stretch, unit types, outreach
   yes/no (ask only what's missing) → research the area model → write the profile →
@@ -340,17 +344,18 @@ suppress re-discovery. It is `INSERT OR IGNORE`, so it only fills in missing row
 The verbatim post body is NOT uploaded — the dossier links out to the source post
 (keeps the free-tier DB small). Schema: `supabase/migrations/0001_init.sql`
 (RLS = anon SELECT only; the local sync writes with the service_role key).
-The **dashboard is a static site on Vercel** (`dashboard/`, Hobby/free) that reads
-Supabase directly with the public anon key (`dashboard/config.js`). It is
-**read-only** — manage status locally (`py scripts/db.py set-status …`) then
-`sync_supabase.py`. **Redeploy Vercel ONLY when the dashboard view changes**
-(edits in `dashboard/`): the Vercel project's **Root Directory = `dashboard`**,
-so deploy from the **repo root** with `vercel deploy --prod --yes` (NOT
-`vercel deploy ./dashboard` — that double-nests the root dir and the build hangs).
-A `git push` to `main` also auto-deploys via the GitHub integration. Data-only
-updates need just `sync_supabase.py` — no redeploy. Keep both on free tier (no
-paid Vercel/Supabase compute). The local Flask `serve.py` remains for offline
-viewing of the local DB but is no longer the dashboard's data source.
+The **public dashboard UI is being rebuilt from scratch** (2026-11-27). `dashboard/`
+currently holds only a placeholder "Coming soon" page deployed on Vercel (Hobby/free);
+the old static UI (app.js/style.css/config.js) and its Playwright checks were deleted.
+The cloud read-model is unchanged: keep running `sync_supabase.py` so Supabase stays
+current, and the new UI should read it with the public anon key (anon SELECT only).
+Manage status locally (`py scripts/db.py set-status …`) then `sync_supabase.py`.
+**Redeploy Vercel ONLY when files in `dashboard/` change**: the Vercel project's
+**Root Directory = `dashboard`**, so deploy from the **repo root** with
+`vercel deploy --prod --yes` (NOT `vercel deploy ./dashboard` — that double-nests the
+root dir and the build hangs). A `git push` to `main` also auto-deploys via the GitHub
+integration. Keep both on free tier (no paid Vercel/Supabase compute). The local Flask
+`serve.py` remains for offline viewing of the local DB.
 
 ## Pipeline detail (philosophy: pull broad, filter by JUDGMENT via subagents)
 1. **Discover broadly (almost all of SF).**
@@ -657,7 +662,7 @@ NOT a 1BR/1BA, so `is_1br1ba:false`, but it is still top-priority — give it a
 - `scripts/sync_supabase.py` — publish the minimal cloud read-model to Supabase.
 - `scripts/serve.py` — local map dashboard of the LOCAL db (http://localhost:8000).
 - `scripts/db.py` — SQLite schema + CLI (`init`, `list`, `show`, `set-status`).
-- `dashboard/` — static public dashboard (Vercel) reading Supabase via anon key.
+- `dashboard/` — placeholder "Coming soon" page on Vercel; the public UI is being rebuilt (reads Supabase via anon key).
 
 ## Notes
 - Be polite to Craigslist (the scripts set a UA + delay). Fetch details only for

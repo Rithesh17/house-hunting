@@ -122,10 +122,27 @@ def best_area(text: str | None, areas: list[dict]) -> dict | None:
 
 def in_region_bounds(lat, lng, cfg: dict | None = None) -> bool:
     """True when (lat, lng) is inside the active (non-legacy) region's bounds box."""
-    b = (cfg or cached_config())["region"].get("bounds") or {}
+    reg = (cfg or cached_config())["region"]
+    b = reg.get("bounds") or {}
     if lat is None or lng is None or not b:
         return False
-    return b["lat"][0] <= lat <= b["lat"][1] and b["lng"][0] <= lng <= b["lng"][1]
+    if not (b["lat"][0] <= lat <= b["lat"][1] and b["lng"][0] <= lng <= b["lng"][1]):
+        return False
+    shore = reg.get("east_shoreline")   # optional [[lat, lng], ...] south->north
+    if shore:
+        return lng <= _shore_lng(lat, shore)
+    return True
+
+
+def _shore_lng(lat, pts) -> float:
+    """Linear-interpolated longitude of a south->north polyline at `lat` (clamped):
+    points EAST of it (e.g. across the Hudson, in Manhattan) are out of region."""
+    if lat <= pts[0][0]:
+        return pts[0][1]
+    for (la0, lo0), (la1, lo1) in zip(pts, pts[1:]):
+        if la0 <= lat <= la1:
+            return lo0 + (lo1 - lo0) * (lat - la0) / (la1 - la0)
+    return pts[-1][1]
 
 
 _session: requests.Session | None = None

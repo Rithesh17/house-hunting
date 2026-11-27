@@ -220,6 +220,35 @@ def _contact_from_text(text: str) -> dict:
 # a hand-gathered page's text/HTML, the parsers above (_about_from_text, _age_to_iso,
 # _contact_from_text, extract_description) are still here to help you turn it into
 # {description, posted_at, contact_name, phone} before you write the enrich fields.
+def _profile_prefilter(p: dict, prof: dict) -> str | None:
+    """Objective skips for a non-legacy profile, applied BEFORE any photo download:
+    stale (listed/modified older than `max_age_days`), outside the region (bounds +
+    shoreline), an `avoid`-tier area, or a pin whose cheapest unit is over the
+    per-type cap of even its LARGEST bedroom count (`price_caps[...].exceptional`)."""
+    import time as _t
+    import geo
+    age = prof.get("max_age_days")
+    if age:
+        ts = max(p.get("listed_on") or 0, p.get("modified_on") or 0)
+        if ts and ts < _t.time() - age * 86400:
+            return "stale"
+    lat, lng = p.get("lat"), p.get("lng")
+    if not common.in_region_bounds(lat, lng):
+        return "out of region"
+    if geo.classify(lat, lng, p.get("neighborhood_name") or "")["area_tier"] == "avoid":
+        return "avoid area"
+    caps = prof.get("price_caps") or {}
+    if caps and p.get("min_price"):
+        mb = p.get("max_bedrooms")
+        mb = p.get("min_bedrooms") if mb is None else mb
+        if mb is not None:
+            rt = "studio" if mb < 1 else "1br" if mb < 2 else "2br_plus"
+            cap = (caps.get(rt) or {}).get("exceptional")
+            if cap and p["min_price"] > cap:
+                return "over type cap"
+    return None
+
+
 def pull_region(conn, cfg, region_key, sess) -> int:
     """Pull one region's pins (SF or Berkeley) and insert new ones. Returns count.
 
@@ -248,9 +277,15 @@ def pull_region(conn, cfg, region_key, sess) -> int:
     print(f"  {len(pins)} unique pins in {reg['label']}")
 
     new = 0
+    skipped = {}
+    prof = cfg.get("region", {}) if region_key not in REGIONS else {}
     for p in pins:
         price = p.get("min_price")
         if not price or price > max_price:   # cap filter + provisional price only
+            continue
+        why = _profile_prefilter(p, prof) if prof else None
+        if why:
+            skipped[why] = skipped.get(why, 0) + 1
             continue
         pid = f"z{p['listing_id']}"
         url = "https://www.zumper.com" + (p.get("url") or "")
@@ -303,6 +338,8 @@ def pull_region(conn, cfg, region_key, sess) -> int:
         conn.commit()
         new += 1
 
+    if skipped:
+        print(f"  pre-filtered (no download): {skipped}")
     db.set_meta(conn, reg["meta_key"], pull_started)
     conn.commit()
     print(f"  {new} new Zumper listings <= ${max_price} in {reg['label']} "

@@ -88,8 +88,16 @@ def main() -> None:
         extra["osm_address"] = {k: addr.get(k) for k in
                                 ("neighbourhood", "suburb", "city", "town", "village",
                                  "hamlet", "county", "postcode") if addr.get(k)}
+        extra["town_label"] = area
         fields = {"source_extra": json.dumps(extra)}
-        if area:
+        stations = region.get("path_stations")
+        if stations:
+            # Profile shows the nearest transit station as the listing's area (display
+            # label; geo.classify ignores it for the safety tier — see area_display_labels).
+            near = min(stations, key=lambda s: (s["lat"] - row["lat"]) ** 2
+                       + ((s["lng"] - row["lng"]) * 0.76) ** 2)
+            fields["area"] = near["name"]
+        elif area:
             fields["area"] = area
         if hood and not row["neighborhood"]:
             fields["neighborhood"] = hood

@@ -247,7 +247,8 @@ def fetch_one(conn, cfg: dict, post_id: str) -> None:
     # Only the two OBJECTIVE gates here (no-photos, outside-SF coords). Rooms,
     # scams, fit, etc. are judged by the subagent vetting pass, not by scripts.
     reason = filters.objective_reject_reason(
-        image_count=image_count, lat=data.get("lat"), lng=data.get("lng"))
+        image_count=image_count, lat=data.get("lat"), lng=data.get("lng"),
+        price=data.get("price", row["price"]), bedrooms=data.get("bedrooms"))
     if reason:
         db.auto_reject(conn, post_id, reason)
         conn.commit()

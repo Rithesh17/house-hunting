@@ -41,7 +41,8 @@ def looks_like_room(title: str | None) -> bool:
     return bool(title and _ROOM_TITLE_RE.search(title))
 
 
-def build_url(cfg: dict, offset: int, region: str = "sfc") -> str:
+def build_url(cfg: dict, offset: int, region: str = "sfc",
+              price_slice: tuple | None = None) -> str:
     """One broad pass: price-capped, office/parking excluded server-side. No
     bedroom filter (it wrongly excludes sublets with unset attributes). `region` is
     'sfc' (San Francisco, default) or 'eby' (East Bay — the Berkeley BART search)."""
@@ -51,6 +52,8 @@ def build_url(cfg: dict, offset: int, region: str = "sfc") -> str:
         "availabilityMode": 0,
         "sale_date": "all+dates",
     }
+    if price_slice:
+        params["min_price"], params["max_price"] = price_slice
     if cfg.get("excats"):
         params["excats"] = cfg["excats"]
     if region == "profile":
@@ -115,7 +118,14 @@ def assign_area(location: str, cfg: dict) -> str | None:
     return location.strip().title()
 
 
-def assign_area_region(location: str, cfg: dict) -> str | None:
+def _slug_text(url: str | None) -> str:
+    """The poster-city slug of a CL post URL ('/view/d/jersey-city-cozy-1br/<id>' ->
+    'jersey city cozy 1br'), as extra location text for the region filter."""
+    m = re.search(r"/d/([^/]+)/", url or "")
+    return m.group(1).replace("-", " ") if m else ""
+
+
+def assign_area_region(location: str, cfg: dict, url: str | None = None) -> str | None:
     """Discovery filter for a non-legacy region profile. Drop posts whose location
     text names a `drop_cities` town; label by the profile `areas` (first match);
     keep everything else under the profile's default area name. Coordinates (the
@@ -123,11 +133,17 @@ def assign_area_region(location: str, cfg: dict) -> str | None:
     authority later — this only sheds the obvious out-of-scope towns."""
     reg = cfg["region"]
     loc = (location or "").strip().lower()
-    hit = common.best_area(loc, reg.get("areas", []))
+    slug = _slug_text(url)
+    hit = common.best_area(loc, reg.get("areas", [])) or common.best_area(slug, reg.get("areas", []))
     if hit:
         return hit["name"]
-    if any(c in loc for c in reg.get("drop_cities", [])):
+    # drop a post only when its OWN text names an out-of-scope place (e.g. NYC posts
+    # from a wide radius search); ambiguous text is kept and left to the coords gate.
+    if any(c in loc or slug.startswith(c) for c in reg.get("drop_cities", [])):
         return None
+    if reg.get("require_city_match"):
+        if not any(c in loc or slug.startswith(c) for c in reg.get("cities", [])):
+            return None
     return reg.get("default_area_name", reg.get("label"))
 
 
@@ -186,61 +202,72 @@ def run_pass(conn, cfg: dict, area_filter: str | None = None,
     max_pages = cfg["scrape"].get("max_pages_per_pass", 10)
     blocked = set(cfg.get("blocked_categories", common.DEFAULT_BLOCKED_CATEGORIES))
     if region == "profile":
-        assign = lambda loc, _cfg=cfg: assign_area_region(loc, _cfg)
+        assign = lambda loc, url=None, _cfg=cfg: assign_area_region(loc, _cfg, url)
     else:
         assign = assign_area_berkeley if region == "eby" else (
-            lambda loc, _cfg=cfg: assign_area(loc, _cfg))
+            lambda loc, url=None, _cfg=cfg: assign_area(loc, _cfg))
     new_rows: list[dict] = []
     seen_urls: set[str] = set()
     scanned = dropped = dropped_cat = dropped_room = 0
 
-    for page in range(max_pages):
-        url = build_url(cfg, page * page_size, region)
-        try:
-            resp = sess.get(url, timeout=30)
-            resp.raise_for_status()
-        except requests.exceptions.RequestException as e:
-            print(f"  ! request failed (p{page}): {e}", file=sys.stderr)
-            break
+    slices = [None]
+    if region == "profile":
+        sl = cfg["region"].get("craigslist", {}).get("price_slices")
+        if sl:
+            slices = [tuple(x) for x in sl]
+    for pslice in slices:
+      if pslice is not None:
+          print(f"  [price slice ${pslice[0]}-${pslice[1]}]")
+      for page in range(max_pages):
+          url = build_url(cfg, page * page_size, region, pslice)
+          try:
+              resp = sess.get(url, timeout=30)
+              resp.raise_for_status()
+          except requests.exceptions.RequestException as e:
+              print(f"  ! request failed (p{page}): {e}", file=sys.stderr)
+              break
 
-        results = parse_results(resp.text)
-        fresh = [r for r in results if r["url"] not in seen_urls]
-        if not fresh:
-            break
-        page_new_start = len(new_rows)
-        for r in fresh:
-            seen_urls.add(r["url"])
-            scanned += 1
-            cat = common.category_from_url(r["url"])
-            if cat in blocked:
-                dropped_cat += 1
-                continue
-            area = assign(r["hood"])
-            if area is None or (area_filter and area != area_filter):
-                dropped += 1
-                continue
-            if looks_like_room(r["title"]):
-                dropped_room += 1
-                continue
-            pid = common.post_id_from_url(r["url"])
-            if not pid:
-                continue
-            inserted = db.insert_stub(
-                conn, post_id=pid, url=r["url"], title=r["title"],
-                price=r["price"], room_type="unknown", area=area,
-                neighborhood=r["hood"], posted_at=None,
-            )
-            if inserted:
-                new_rows.append({"id": pid, "url": r["url"], "title": r["title"],
-                                 "price": r["price"], "area": area})
-        conn.commit()
-        # Incremental: Craigslist sorts newest-first, so once a whole page is
-        # already in the DB (0 new inserts), older pages are too — stop.
-        if page > 0 and len(new_rows) == page_new_start:
-            break
-        if len(results) < page_size:
-            break
-        common.polite_sleep(cfg)
+          results = parse_results(resp.text)
+          if pslice is not None and page == 0 and len(results) >= 330:
+              print(f"  ! slice ${pslice[0]}-${pslice[1]} returned {len(results)} results — "
+                    f"near CL's ~336 cap, may be TRUNCATED: split it finer", file=sys.stderr)
+          fresh = [r for r in results if r["url"] not in seen_urls]
+          if not fresh:
+              break
+          page_new_start = len(new_rows)
+          for r in fresh:
+              seen_urls.add(r["url"])
+              scanned += 1
+              cat = common.category_from_url(r["url"])
+              if cat in blocked:
+                  dropped_cat += 1
+                  continue
+              area = assign(r["hood"], r["url"]) if region != "eby" else assign(r["hood"])
+              if area is None or (area_filter and area != area_filter):
+                  dropped += 1
+                  continue
+              if looks_like_room(r["title"]):
+                  dropped_room += 1
+                  continue
+              pid = common.post_id_from_url(r["url"])
+              if not pid:
+                  continue
+              inserted = db.insert_stub(
+                  conn, post_id=pid, url=r["url"], title=r["title"],
+                  price=r["price"], room_type="unknown", area=area,
+                  neighborhood=r["hood"], posted_at=None,
+              )
+              if inserted:
+                  new_rows.append({"id": pid, "url": r["url"], "title": r["title"],
+                                   "price": r["price"], "area": area})
+          conn.commit()
+          # Incremental: Craigslist sorts newest-first, so once a whole page is
+          # already in the DB (0 new inserts), older pages are too — stop.
+          if page > 0 and len(new_rows) == page_new_start:
+              break
+          if len(results) < page_size:
+              break
+          common.polite_sleep(cfg)
 
     print(f"  scanned {scanned}, dropped {dropped_cat} non-rental + "
           f"{dropped} out-of-area + {dropped_room} rooms (title), kept {len(new_rows)} new")

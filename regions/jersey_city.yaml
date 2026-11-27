@@ -1,0 +1,173 @@
+# Region profile: Newport (Jersey City) & nearby Hudson County waterfront.
+# Authored by the agent from the user's request on 2026-11-25 ("safe regions in and
+# around the Newport region of Jersey City ... 1bed 1bath under $2300, or 2bed 2bath
+# under $4200; exceptional studios fine; exceptional 1b1b under $2500 / 2b2b under
+# $5000"). Fresh start: both DBs cleared 2026-11-25 (backups in data/backups/).
+# See regions/README.md for the schema.
+
+slug: jersey_city
+label: "Newport / Jersey City & nearby"
+state: NJ
+
+# --- budget + wanted unit types ---------------------------------------------------
+# PER-TYPE caps (vetting subagents enforce these; the scripts only use max_price as
+# the pull cap):
+#   1br  (1 bed / 1 bath):   target <= $2,300 ; EXCEPTIONAL only up to $2,500
+#   2br_plus (2 bed / 2 bath): target <= $4,200 ; EXCEPTIONAL only up to $5,000
+#                              (2 bed / 1 bath = lesser fit, same caps)
+#   studio: only EXCEPTIONAL ones (large, full kitchen + bath), cap $2,300 (≤$2,500 if outstanding)
+# Above target but within the exceptional cap = keep ONLY if exceptional, flag
+# "over budget" in verdict_summary. Above the exceptional cap = reject.
+price_caps:
+  1br:      { target: 2300, exceptional: 2500 }
+  2br_plus: { target: 4200, exceptional: 5000 }
+  studio:   { target: 2300, exceptional: 2500 }
+# Recency (user, 2026-11-25): only listings posted/updated within the last 30 days,
+# on EVERY source.
+max_age_days: 30
+budget_target: 2300      # 1BR target (display/flag reference)
+max_price: 5000          # PULL cap (= highest exceptional cap); per-type caps above
+wanted:
+  primary: [1br]         # 1 bed / 1 bath whole unit
+  also_top: [2br_plus]   # whole 2 bed / 2 bath unit
+  fallback: [studio]     # exceptional studios only
+  reject: [room, sro, shared]
+
+# --- geography --------------------------------------------------------------------
+center: [40.7270, -74.0340]           # Newport PATH / Newport Centre (map default)
+# Objective in-area gate: Downtown JC (Paulus Hook -> Newport) + Journal Square /
+# McGinley + the Heights + Hoboken + Weehawken + Union City / West New York (south
+# part). South edge 40.703 keeps Greenville / most of Bergen-Lafayette out.
+bounds:
+  lat: [40.695, 40.795]
+  lng: [-74.110, -73.985]
+# Hudson River cut (south->north, midway between the NJ and Manhattan shores): any
+# point EAST of this line is Manhattan -> out of region, even inside `bounds`.
+# Checked: Exchange Pl / Hoboken / Port Imperial / WNY = in; BPC / Chelsea / Hudson
+# Yards / UWS = out.
+east_shoreline:
+  - [40.695, -74.0270]
+  - [40.700, -74.0255]
+  - [40.730, -74.0190]
+  - [40.760, -74.0145]
+  - [40.775, -74.0080]
+  - [40.795, -73.9890]
+
+cities: ["jersey city", "hoboken", "weehawken", "union city", "west new york",
+         "newport", "downtown jersey city", "the heights", "journal square",
+         "paulus hook", "exchange place", "hamilton park", "harsimus", "van vorst",
+         "grove street"]
+drop_cities: ["new york", "manhattan", "brooklyn", "queens", "bronx", "astoria",
+              "long island city", "harlem", "upper west side", "upper east side",
+              "chelsea", "midtown", "tribeca", "soho", "east village", "west village",
+              "greenwich village", "lower east side", "financial district", "fidi",
+              "battery park", "murray hill", "gramercy", "hells kitchen",
+              "hell's kitchen", "williamsburg", "bushwick", "flushing",
+              "bayonne", "newark", "north bergen", "secaucus", "kearny", "harrison",
+              "elizabeth", "guttenberg", "fort lee", "edgewater", "cliffside park",
+              "ridgefield", "fairview", "staten island", "brooklyn", "queens",
+              "bronx", "manhattan", "new york, ny", "long island", "east orange",
+              "irvington", "paterson", "passaic", "hackensack", "teaneck",
+              "linden", "union, nj", "west orange", "montclair", "bloomfield",
+              "nutley", "belleville", "lyndhurst", "rutherford", "clifton"]
+default_area_name: "Jersey City area"
+# Wide-net discovery (user, 2026-11-25: "don't miss anything in the Jersey City area
+# ... keep the radius wide, then remove anything from NY"): NO city-match requirement.
+# Posts are dropped only when their own text names an out-of-scope place
+# (drop_cities, incl. NYC boroughs); everything ambiguous goes to the coords gate.
+require_city_match: false
+
+# Reverse-geocode every listing's coords to its real neighbourhood / town
+# (tools/locate.py, Nominatim 1 req/s). JC neighbourhood lines (Downtown | Bergen-
+# Lafayette | Journal Square) are blocks apart, so post text is not trusted alone.
+reverse_geocode: true
+
+# Labels for display + market-comp grouping (LONGEST keyword wins; lowercase).
+areas:
+  - { name: "Newport",            group: "jc_downtown", match: ["newport"] }
+  - { name: "Downtown JC",        group: "jc_downtown", match: ["downtown", "paulus hook", "exchange place", "hamilton park", "harsimus", "van vorst", "grove street", "the village", "powerhouse", "historic downtown"] }
+  - { name: "The Heights",        group: "jc_heights",  match: ["the heights", "jersey city heights", "riverview", "pershing field", "hilltop"] }
+  - { name: "Journal Square",     group: "jc_jsq",      match: ["journal square", "india square", "mcginley"] }
+  - { name: "West Side",          group: "jc_westside", match: ["west side", "marion"] }
+  - { name: "Bergen-Lafayette",   group: "jc_bergen",   match: ["bergen-lafayette", "bergen lafayette", "communipaw", "lafayette"] }
+  - { name: "Greenville",         group: "jc_greenville", match: ["greenville"] }
+  - { name: "Hoboken",            group: "hoboken",     match: ["hoboken"] }
+  - { name: "Weehawken",          group: "weehawken",   match: ["weehawken"] }
+  - { name: "Union City",         group: "union_city",  match: ["union city"] }
+  - { name: "West New York",      group: "west_new_york", match: ["west new york"] }
+  - { name: "Jersey City",        group: "jersey_city_other", match: ["jersey city"] }
+
+# --- area model (same tier semantics as the SF model; see scripts/geo.py) -----------
+# Sources (2026-11 lookup): HomeSnacks 2025 + AreaVibes + city-data/r/jerseycity
+# consistently name Greenville and Bergen-Lafayette as JC's highest-crime areas, West
+# Side next; Liberty Park / the Waterfront (Newport, Exchange Place) / Downtown /
+# Hoboken are the safest. Journal Square / McGinley = mixed (busy transit hub,
+# property crime) -> caution. Union City / West New York = dense, moderate -> caution.
+# JC hit record-low homicides in 2024 (Patch). Proposed by the agent 2026-11-25.
+unsafe:
+  names: ["greenville", "bergen-lafayette", "bergen lafayette", "communipaw"]
+  zones:
+    - { name: "Greenville",        lat: 40.6930, lng: -74.0850, radius_km: 1.80 }
+    - { name: "Bergen-Lafayette",  lat: 40.7095, lng: -74.0700, radius_km: 0.90 }
+caution:
+  names: ["journal square", "india square", "mcginley", "west side", "marion",
+          "union city", "west new york"]
+  zones:
+    - { name: "Journal Square",    lat: 40.7330, lng: -74.0630, radius_km: 0.60 }
+    - { name: "McGinley Square",   lat: 40.7255, lng: -74.0680, radius_km: 0.50 }
+    - { name: "West Side / Marion", lat: 40.7290, lng: -74.0800, radius_km: 0.80 }
+    - { name: "Union City (south)", lat: 40.7640, lng: -74.0390, radius_km: 0.55 }
+    - { name: "Union City (north)", lat: 40.7800, lng: -74.0300, radius_km: 0.55 }
+    - { name: "West New York",     lat: 40.7870, lng: -74.0080, radius_km: 0.60 }
+
+# --- sources ----------------------------------------------------------------------
+craigslist:
+  site: https://newyork.craigslist.org
+  subarea: jsy                # NYC site, "new jersey" subarea
+  # WIDE radius around Newport (covers all of JC + Hoboken + Weehawken + Union City /
+  # WNY). The radius crosses the Hudson, so NY posts come in too: discovery drops the
+  # ones that SAY NY (drop_cities), the coords gate (bounds + east_shoreline) drops the
+  # rest after detail.
+  params: { postal: "07310", search_distance: 6 }
+  # CL's search page silently caps at ~336 results per query, so pull in price slices
+  # (fetch_listings warns if a slice comes back near the cap -> split it finer).
+  price_slices: [[0, 800], [801, 1200], [1201, 1600], [1601, 1900], [1901, 2100], [2101, 2300],
+                 [2301, 2500], [2501, 2800], [2801, 3100], [3101, 3500], [3501, 4000],
+                 [4001, 4500], [4501, 5000]]
+zumper:
+  box: { maxLat: 40.795, minLat: 40.695, maxLng: -73.985, minLng: -74.110 }
+  url: jersey-city-nj
+  urls: [jersey-city-nj, hoboken-nj, weehawken-nj, union-city-nj, west-new-york-nj]
+  page: https://www.zumper.com/apartments-for-rent/jersey-city-nj
+# Manual (by-hand chromerpc) sources. Research 2026-11-25: StreetEasy is the dominant
+# NYC-metro rental site and covers JC (~2,200 rentals) + Hoboken (broker/small-building
+# inventory not always on Zillow); HotPads + Trulia are Zillow Group mirrors (skip —
+# same inventory as Zillow); Facebook groups/Marketplace need a login (not gathered).
+manual_sources:
+  streeteasy:
+    - https://streeteasy.com/for-rent/jersey-city
+    - https://streeteasy.com/for-rent/hoboken
+    - https://streeteasy.com/for-rent/weehawken
+  zillow:
+    - https://www.zillow.com/jersey-city-nj/rentals/
+    - https://www.zillow.com/hoboken-nj/rentals/
+    - https://www.zillow.com/weehawken-nj/rentals/
+  apartments:
+    - https://www.apartments.com/jersey-city-nj/under-5000/
+    - https://www.apartments.com/hoboken-nj/under-5000/
+    - https://www.apartments.com/weehawken-nj/under-5000/
+
+# --- stage-2 research ---------------------------------------------------------------
+owner_lookup: none            # DataSF assessor roll is SF-only -> owner check neutral
+
+# --- nearest-PATH area label (user, 2026-11-27) ------------------------------------
+# Each listing's `area` shows its nearest Manhattan-bound PATH station. These labels are
+# display-only: geo.classify ignores them for the safety-tier name match (the tier comes
+# from coords + the real neighbourhood text).
+path_stations:
+  - { name: "Journal Square", lat: 40.73301, lng: -74.06289 }
+  - { name: "Grove Street",   lat: 40.71967, lng: -74.04306 }
+  - { name: "Exchange Place", lat: 40.71625, lng: -74.03282 }
+  - { name: "Newport",        lat: 40.72699, lng: -74.03375 }
+  - { name: "Hoboken",        lat: 40.73525, lng: -74.02908 }
+area_display_labels: ["Journal Square", "Grove Street", "Exchange Place", "Newport", "Hoboken"]

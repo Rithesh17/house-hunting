@@ -39,11 +39,35 @@ OUT_OF_SF_CITIES = [
 ]
 
 
-def objective_reject_reason(*, image_count, lat, lng) -> str | None:
-    """The two objective, no-false-positive gates. Everything else (rooms, scams,
-    fit) is left to the subagent vetting pass."""
+def over_type_cap_reason(price, bedrooms) -> str | None:
+    """Per-room-type price cap from the active profile's `price_caps` (the
+    `exceptional` ceiling — the most the user will consider for that type). Only fires
+    when price AND the poster-declared bedroom count are both known."""
+    caps = common.cached_config()["region"].get("price_caps") or {}
+    if not caps or price is None or bedrooms is None:
+        return None
+    try:
+        b = float(bedrooms)
+    except (TypeError, ValueError):
+        return None
+    rt = "studio" if b < 1 else "1br" if b < 2 else "2br_plus"
+    cap = (caps.get(rt) or {}).get("exceptional")
+    if cap and price > cap:
+        return f"over ${cap}/mo cap for {rt}"
+    return None
+
+
+def objective_reject_reason(*, image_count, lat, lng, price=None,
+                            bedrooms=None) -> str | None:
+    """The objective, no-false-positive gates (no photos, out of area by coords,
+    over the profile's per-type price cap). Everything else (rooms, scams, fit) is
+    left to the subagent vetting pass."""
     if not image_count:
         return "no photos"
+    if not common.region_is_legacy():
+        over = over_type_cap_reason(price, bedrooms)
+        if over:
+            return over
     if lat is not None and lng is not None and not common.region_is_legacy():
         # Non-legacy region profile: its `bounds` box is the objective gate.
         if not common.in_region_bounds(lat, lng):

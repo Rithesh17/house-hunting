@@ -160,6 +160,11 @@ def classify(lat, lng, area_text: str | None = None,
     # Non-legacy region profiles (regions/<slug>.yaml) carry their own unsafe/caution
     # model (overlaid by common.load_config) and skip the SF-specific East Bay branch.
     legacy = common.region_is_legacy()
+    # Profiles may use `area` as a display label (e.g. nearest PATH station). Such a
+    # label is not a neighbourhood, so it must not drive the safety-tier name match.
+    lbls = {x.lower() for x in (common.cached_config()["region"].get("area_display_labels") or [])}
+    if area_text and area_text.strip().lower() in lbls:
+        area_text = None
     eb = _eastbay_tier(lat, lng) if legacy else None
     if eb is not None:
         return eb

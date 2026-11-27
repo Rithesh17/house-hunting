@@ -38,3 +38,9 @@ Thumbs.db
 .DS_Store
 .vercel
 .env*
+
+# Temp files
+/temp/
+# everything under data/ is local-only (DB, backups, images, research, run artifacts);
+# Supabase is the durable copy (hydrate_from_supabase.py rebuilds the local DB)
+data/
