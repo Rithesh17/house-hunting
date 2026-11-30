@@ -15,12 +15,17 @@ Every input is an official public source:
   * FBI Crime Data Explorer, 2024 "Offenses Known to Law Enforcement" (Table 8) -
     town-level rates for the towns outside Jersey City (static table below).
 
-Model (deliberately mild):
-  Inside Jersey City a listing is scored by the number of VIOLENT incidents within
-  RADIUS_MI of it, ranked against the same count at every census-tract interior
-  point in the city (a proxy for "where people live"). Below the 75th percentile is
-  'ok', 75th-90th is 'caution', 90th and up is 'avoid'. Outside Jersey City the
-  town's FBI violent rate is compared with Jersey City's.
+Model (strict, user 2026-11-29: "punish not-so-good neighbourhoods more"):
+  Inside Jersey City a listing gets a weighted SCORE from the incidents around it:
+  each incident counts by severity (WEIGHTS: gunfire and homicide far above an
+  assault; burglary a little, since break-ins matter to a resident), full weight
+  within RADIUS_MI and half weight out to OUTER_MI. That score is ranked against the
+  same score at every census-tract interior point in the city (a proxy for "where
+  people live"): below the 50th percentile is 'ok', 50th-80th is 'caution', 80th and
+  up is 'avoid'. On top of that, any official area whose violent rate per resident is
+  more than FLOOR_RATIO x the city average (Bergen-Lafayette, Greenville) is never
+  better than 'caution'. Outside Jersey City the town's FBI violent rate is compared
+  with Jersey City's.
 
 Usage:  py scripts/area/build_crime_model.py
 """
@@ -37,9 +42,12 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "regions" / "jersey_city_crime.json"
 UA = {"User-Agent": "house-hunting-dashboard/1.0 (personal research)"}
 
-RADIUS_MI = 0.25
-CAUTION_PCTILE, AVOID_PCTILE = 75, 90
+RADIUS_MI, OUTER_MI = 0.25, 0.5
+CAUTION_PCTILE, AVOID_PCTILE = 50, 80
+FLOOR_RATIO = 1.25
 VIOLENT = {"Homicide", "Rape", "Robbery", "Aggravated Assault", "Shooting Hit", "Shots Fired"}
+WEIGHTS = {"Homicide": 5, "Shooting Hit": 4, "Shots Fired": 3, "Robbery": 2, "Rape": 2,
+           "Aggravated Assault": 1, "Burglary": 0.25}
 PROPERTY = {"Burglary", "Theft", "Theft from Auto", "Stolen Vehicle", "Shoplifting"}
 
 # FBI Crime Data Explorer, 2024, Table 8 (offenses known to law enforcement). Rates
@@ -105,8 +113,14 @@ def miles(a, b, c, d):
     return 2 * 3958.8 * math.asin(math.sqrt(h))
 
 
-def count_near(lat, lng, pts):
-    return sum(1 for a, b in pts if abs(a - lat) < 0.005 and abs(b - lng) < 0.007 and miles(lat, lng, a, b) <= RADIUS_MI)
+def score_near(lat, lng, pts):
+    """Severity-weighted incidents: full weight within RADIUS_MI, half out to OUTER_MI."""
+    s = 0.0
+    for a, b, w in pts:
+        if abs(a - lat) < 0.009 and abs(b - lng) < 0.012:
+            d = miles(lat, lng, a, b)
+            s += w if d <= RADIUS_MI else w / 2 if d <= OUTER_MI else 0
+    return round(s, 2)
 
 
 def main():
@@ -119,8 +133,8 @@ def main():
           for f in neighborhoods]
     town_polys = [{"name": f["properties"]["BASENAME"], "geometry": rnd(f["geometry"])} for f in towns]
 
-    violent = [[round(x["lat"], 5), round(x["lng"], 5)] for x in incidents if x["type"] in VIOLENT]
-    ref = sorted(count_near(float(t["properties"]["intptlat_1"]), float(t["properties"]["intptlon_1"]), violent)
+    weighted = [[round(x["lat"], 5), round(x["lng"], 5), WEIGHTS[x["type"]]] for x in incidents if x["type"] in WEIGHTS]
+    ref = sorted(score_near(float(t["properties"]["intptlat_1"]), float(t["properties"]["intptlon_1"]), weighted)
                  for t in tracts)
     pct = lambda p: ref[min(len(ref) - 1, int(p / 100 * len(ref)))]
 
@@ -144,6 +158,32 @@ def main():
         elif x["type"] in PROPERTY:
             s["property"] += 1
 
+    # per official neighborhood (53): incident mix + resident points by strict tier
+    def nb_of(lng, lat):
+        return next((n for n in nb if in_geom(lng, lat, n["geometry"])), None)
+    nstats = {}
+    for x in incidents:
+        n = nb_of(x["lng"], x["lat"])
+        if n:
+            d = nstats.setdefault(n["name"], {"area": n["area"], "violent": 0, "gun": 0, "property": 0, "score": 0.0})
+            d["violent"] += x["type"] in VIOLENT
+            d["gun"] += x["type"] in ("Homicide", "Shooting Hit", "Shots Fired")
+            d["property"] += x["type"] in PROPERTY
+            d["score"] = round(d["score"] + WEIGHTS.get(x["type"], 0), 2)
+    for t in tracts:
+        p = t["properties"]
+        lat, lng = float(p["intptlat_1"]), float(p["intptlon_1"])
+        n = nb_of(lng, lat)
+        if n:
+            d = nstats.setdefault(n["name"], {"area": n["area"], "violent": 0, "gun": 0, "property": 0, "score": 0.0})
+            d["pop"] = d.get("pop", 0) + int(float(p["total_popu"] or 0))
+            d.setdefault("tract_scores", []).append(score_near(lat, lng, weighted))
+    for a in stats:
+        stats[a]["gun"] = sum(stats[a]["types"].get(k, 0) for k in ("Homicide", "Shooting Hit", "Shots Fired"))
+
+    city_rate = sum(s["violent"] for s in stats.values()) / sum(s["pop"] for s in stats.values()) * 1e5
+    floor = sorted(a for a, s in stats.items() if s["pop"] and s["violent"] / s["pop"] * 1e5 > FLOOR_RATIO * city_rate)
+
     model = {
         "built_at": dt.date.today().isoformat(),
         "period": {"from": min(x["date"] for x in incidents), "to": max(x["date"] for x in incidents),
@@ -155,21 +195,23 @@ def main():
             "towns": "US Census TIGERweb - Hudson County subdivisions",
             "town_rates": "FBI Crime Data Explorer 2024, Table 8 (offenses known to law enforcement)",
         },
-        "radius_mi": RADIUS_MI,
+        "radius_mi": RADIUS_MI, "outer_mi": OUTER_MI, "weights": WEIGHTS,
         "thresholds": {"caution": pct(CAUTION_PCTILE), "avoid": pct(AVOID_PCTILE),
                        "caution_pctile": CAUTION_PCTILE, "avoid_pctile": AVOID_PCTILE},
-        "reference_counts": ref,
-        "violent_points": violent,
+        "caution_floor_areas": floor, "floor_ratio": FLOOR_RATIO, "city_violent_per_100k": round(city_rate, 1),
+        "reference_scores": ref,
+        "weighted_points": weighted,
         "area_stats": stats,
+        "neighborhood_stats": nstats,
         "town_rates_2024": TOWN_RATES_2024,
         "neighborhoods": nb,
         "towns": town_polys,
     }
     OUT.write_text(json.dumps(model, separators=(",", ":")), encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)} ({OUT.stat().st_size // 1024} KB): {len(incidents)} incidents "
-          f"({len(violent)} violent) {model['period']['from']}..{model['period']['to']}; "
+          f"({len(weighted)} weighted) {model['period']['from']}..{model['period']['to']}; "
           f"thresholds caution>={model['thresholds']['caution']} avoid>={model['thresholds']['avoid']} "
-          f"violent within {RADIUS_MI} mi")
+          f"(score within {RADIUS_MI}/{OUTER_MI} mi); caution floor: {floor}")
 
 
 if __name__ == "__main__":

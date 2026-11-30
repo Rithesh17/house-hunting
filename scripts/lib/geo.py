@@ -200,12 +200,17 @@ def neighborhood(lat, lng) -> dict | None:
     return None
 
 
-def local_violent(lat, lng) -> int:
-    """Violent incidents (JCPD, current year to date) within the model radius."""
+def local_score(lat, lng) -> float:
+    """Severity-weighted JCPD incidents (current year to date) around the coords: full
+    weight within radius_mi, half weight out to outer_mi (see build_crime_model.py)."""
     m = _crime_model()
-    r = m["radius_mi"] * 1.609344
-    return sum(1 for a, b in m["violent_points"]
-               if abs(a - lat) < 0.005 and abs(b - lng) < 0.007 and haversine_km(lat, lng, a, b) <= r)
+    r1, r2 = m["radius_mi"] * 1.609344, m["outer_mi"] * 1.609344
+    s = 0.0
+    for a, b, w in m["weighted_points"]:
+        if abs(a - lat) < 0.009 and abs(b - lng) < 0.012:
+            d = haversine_km(lat, lng, a, b)
+            s += w if d <= r1 else w / 2 if d <= r2 else 0
+    return round(s, 2)
 
 
 def _crime_tier(lat, lng, m) -> dict:
@@ -218,10 +223,12 @@ def _crime_tier(lat, lng, m) -> dict:
         jc = rates["Jersey City"]["violent_per_100k"]
         tier = "ok" if town is None or town <= jc else "caution"
         return {"area_tier": tier, "area_name": place["area"], "unsafe": False}
-    n = local_violent(lat, lng)
+    n = local_score(lat, lng)
     th = m["thresholds"]
     tier = "avoid" if n >= th["avoid"] else "caution" if n >= th["caution"] else "ok"
-    return {"area_tier": tier, "area_name": place["area"], "unsafe": tier == "avoid", "violent_nearby": n}
+    if tier == "ok" and place["area"] in m.get("caution_floor_areas", []):
+        tier = "caution"   # high-crime official area: never better than caution
+    return {"area_tier": tier, "area_name": place["area"], "unsafe": tier == "avoid", "crime_score": n}
 
 
 def nearest_midtown_path(lat, lng) -> tuple[str | None, float | None]:

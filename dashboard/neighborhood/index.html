@@ -20,12 +20,14 @@
     <p class="toc__title">Contents</p>
     <ol class="toc__list">
       <li class="toc__item"><a href="#jersey-city-overall">Jersey City overall</a></li>
-      <li class="toc__item"><a href="#downtown">Downtown</a><ol class="toc__sub"><li><a href="#downtown-neighborhoods">Neighborhoods</a></li><li><a href="#downtown-getting-to-manhattan">Getting to Manhattan</a></li><li><a href="#downtown-crime">Crime</a></li></ol></li>
-      <li class="toc__item"><a href="#heights">Heights</a><ol class="toc__sub"><li><a href="#heights-neighborhoods">Neighborhoods</a></li><li><a href="#heights-getting-to-manhattan">Getting to Manhattan</a></li><li><a href="#heights-crime">Crime</a></li></ol></li>
-      <li class="toc__item"><a href="#journal-square">Journal Square</a><ol class="toc__sub"><li><a href="#journal-square-neighborhoods">Neighborhoods</a></li><li><a href="#journal-square-getting-to-manhattan">Getting to Manhattan</a></li><li><a href="#journal-square-crime">Crime</a></li></ol></li>
-      <li class="toc__item"><a href="#west-side">West Side</a><ol class="toc__sub"><li><a href="#west-side-neighborhoods">Neighborhoods</a></li><li><a href="#west-side-getting-to-manhattan">Getting to Manhattan</a></li><li><a href="#west-side-crime">Crime</a></li></ol></li>
-      <li class="toc__item"><a href="#bergen-lafayette">Bergen-Lafayette</a><ol class="toc__sub"><li><a href="#bergen-lafayette-neighborhoods">Neighborhoods</a></li><li><a href="#bergen-lafayette-getting-to-manhattan">Getting to Manhattan</a></li><li><a href="#bergen-lafayette-crime">Crime</a></li></ol></li>
-      <li class="toc__item"><a href="#greenville">Greenville</a><ol class="toc__sub"><li><a href="#greenville-neighborhoods">Neighborhoods</a></li><li><a href="#greenville-getting-to-manhattan">Getting to Manhattan</a></li><li><a href="#greenville-crime">Crime</a></li></ol></li>
+      <li class="toc__item"><a href="#at-a-glance">At a glance</a></li>
+      <li class="toc__item"><a href="#trends-and-caveats">Trends and caveats</a></li>
+      <li class="toc__item"><a href="#downtown">Downtown</a><ol class="toc__sub"><li><a href="#downtown-neighborhoods">Neighborhoods</a></li><li><a href="#downtown-getting-to-manhattan">Getting to Manhattan</a></li><li><a href="#downtown-crime">Crime</a></li><li><a href="#downtown-dashboard-rating">Dashboard rating</a></li></ol></li>
+      <li class="toc__item"><a href="#heights">Heights</a><ol class="toc__sub"><li><a href="#heights-neighborhoods">Neighborhoods</a></li><li><a href="#heights-getting-to-manhattan">Getting to Manhattan</a></li><li><a href="#heights-crime">Crime</a></li><li><a href="#heights-dashboard-rating">Dashboard rating</a></li></ol></li>
+      <li class="toc__item"><a href="#journal-square">Journal Square</a><ol class="toc__sub"><li><a href="#journal-square-neighborhoods">Neighborhoods</a></li><li><a href="#journal-square-getting-to-manhattan">Getting to Manhattan</a></li><li><a href="#journal-square-crime">Crime</a></li><li><a href="#journal-square-dashboard-rating">Dashboard rating</a></li></ol></li>
+      <li class="toc__item"><a href="#west-side">West Side</a><ol class="toc__sub"><li><a href="#west-side-neighborhoods">Neighborhoods</a></li><li><a href="#west-side-getting-to-manhattan">Getting to Manhattan</a></li><li><a href="#west-side-crime">Crime</a></li><li><a href="#west-side-dashboard-rating">Dashboard rating</a></li></ol></li>
+      <li class="toc__item"><a href="#bergen-lafayette">Bergen-Lafayette</a><ol class="toc__sub"><li><a href="#bergen-lafayette-neighborhoods">Neighborhoods</a></li><li><a href="#bergen-lafayette-getting-to-manhattan">Getting to Manhattan</a></li><li><a href="#bergen-lafayette-crime">Crime</a></li><li><a href="#bergen-lafayette-dashboard-rating">Dashboard rating</a></li></ol></li>
+      <li class="toc__item"><a href="#greenville">Greenville</a><ol class="toc__sub"><li><a href="#greenville-neighborhoods">Neighborhoods</a></li><li><a href="#greenville-getting-to-manhattan">Getting to Manhattan</a></li><li><a href="#greenville-crime">Crime</a></li><li><a href="#greenville-dashboard-rating">Dashboard rating</a></li></ol></li>
       <li class="toc__item"><a href="#hoboken">Hoboken</a><ol class="toc__sub"><li><a href="#hoboken-crime">Crime</a></li></ol></li>
       <li class="toc__item"><a href="#weehawken">Weehawken</a><ol class="toc__sub"><li><a href="#weehawken-crime">Crime</a></li></ol></li>
       <li class="toc__item"><a href="#union-city">Union City</a><ol class="toc__sub"><li><a href="#union-city-crime">Crime</a></li></ol></li>
@@ -44,9 +46,43 @@
     <section class="hood" aria-labelledby="jersey-city-overall">
       <h2 class="hood__title" id="jersey-city-overall"><a href="#jersey-city-overall">Jersey City overall</a></h2>
       <p>Across the city there were 1,201 violent and 3,768 property incidents in 2026 so far,
-        about 4.6 violent and 14.5 property incidents per 1,000 residents. JCPD reports
-        2026 crime down about 10% on the same period of 2025, with murders down from 9 to 7. Jersey City is divided into
+        about 4.6 violent and 14.5 property incidents per 1,000 residents, including
+        63 homicides, shootings and shots-fired reports. Jersey City is divided into
         six official areas, each made up of smaller neighborhoods.</p>
+    </section>
+    <section class="hood" aria-labelledby="at-a-glance">
+      <h2 class="hood__title" id="at-a-glance"><a href="#at-a-glance">At a glance</a></h2>
+      <p>Areas ordered from lowest to highest violent crime per resident. The OK / Caution / Avoid columns show the share of
+        residents living on blocks the dashboard gives each rating (see <a href="#in-the-dashboard">In the Dashboard</a>).</p>
+      <div class="table-scroll"><table class="stat-table">
+        <thead><tr><th>Area</th><th class="num">Violent / 1,000</th><th class="num">vs. city</th><th class="num">Gunfire</th>
+          <th class="num">OK</th><th class="num">Caution</th><th class="num">Avoid</th><th>Overall</th></tr></thead>
+        <tbody><tr><td><a href="#heights">Heights</a></td><td class="num">2.1</td><td class="num">0.45&times;</td><td class="num">0</td><td class="num">100%</td><td class="num">0%</td><td class="num">0%</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td><a href="#downtown">Downtown</a></td><td class="num">3.5</td><td class="num">0.75&times;</td><td class="num">6</td><td class="num">69%</td><td class="num">31%</td><td class="num">0%</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td><a href="#west-side">West Side</a></td><td class="num">3.5</td><td class="num">0.76&times;</td><td class="num">11</td><td class="num">52%</td><td class="num">31%</td><td class="num">18%</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td><a href="#journal-square">Journal Square</a></td><td class="num">5.7</td><td class="num">1.23&times;</td><td class="num">1</td><td class="num">10%</td><td class="num">90%</td><td class="num">0%</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td><a href="#greenville">Greenville</a></td><td class="num">5.8</td><td class="num">1.26&times;</td><td class="num">27</td><td class="num">0%</td><td class="num">81%</td><td class="num">19%</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td><a href="#bergen-lafayette">Bergen-Lafayette</a></td><td class="num">8.6</td><td class="num">1.85&times;</td><td class="num">18</td><td class="num">0%</td><td class="num">27%</td><td class="num">73%</td><td><span class="tier tier--avoid">Avoid</span></td></tr></tbody>
+      </table></div>
+      <p>Hoboken and Weehawken report far less violent crime per resident than Jersey City (FBI 2024: 188
+        and 159 per 100,000, against 562) and are rated OK throughout.</p>
+      <p>Independent rankings agree on which areas are at the bottom. AreaVibes, NeighborhoodScout and HomeSnacks all place Greenville and
+        Bergen-Lafayette as the city's highest-crime areas, with the West Side and the McGinley Square / Journal Square corridor next.
+        Those sites estimate neighborhood figures from city-wide FBI totals, so the dashboard uses JCPD's own block-level incidents instead.</p>
+    </section>
+    <section class="hood" aria-labelledby="trends-and-caveats">
+      <h2 class="hood__title" id="trends-and-caveats"><a href="#trends-and-caveats">Trends and caveats</a></h2>
+      <ul>
+        <li><strong>Crime is falling.</strong> JCPD reports overall crime down about 25% for 2026 through November 14, compared with the same
+          period of 2025. Homicides fell from 11 to 9, shooting victims from 29 to 25, shots-fired incidents from 47 to 28, robberies
+          from 320 to 274 and thefts from 2,242 to 1,926.</li>
+        <li><strong>Statewide gun violence is at a record low.</strong> New Jersey recorded 559 shooting victims in 2025, 28% fewer than in
+          2024. It was the third record low in a row.</li>
+        <li><strong>Older Jersey City figures are unreliable.</strong> A June 2026 audit found at least 3,251 criminal cases from 2021 to 2024
+          that were never properly entered into the national reporting system. The city says pre-2025 figures should not be used as a
+          benchmark, so the FBI 2024 rate for Jersey City is probably an undercount. This page relies on the 2026 incident data.</li>
+        <li><strong>The 2026 figures are preliminary.</strong> The IMPACT portal marks all figures as subject to revision, and its totals
+          can trail the department's press releases by a few weeks.</li>
+        <li><strong>Busy places record more incidents.</strong> Shopping streets and transit hubs such as Newport Centre, Grove Street and
+          Journal Square log many thefts and some assaults because of the crowds, not only because of the people who live there. The
+          dashboard weights violent crime far above theft for this reason, but blocks right next to a hub still score higher than
+          quiet side streets.</li>
+      </ul>
     </section>
 
     <section class="hood" aria-labelledby="downtown">
@@ -62,10 +98,18 @@
         <thead><tr><th>2026 so far</th><th class="num">Incidents</th><th class="num">Per 1,000 residents</th><th class="num">vs. city average</th></tr></thead>
         <tbody>
           <tr><td>Violent crime</td><td class="num">174</td><td class="num">3.5</td><td class="num">0.75&times;</td></tr>
+          <tr><td>&nbsp;&nbsp;of which robbery</td><td class="num">51</td><td class="num">1.0</td><td class="num">0.95&times;</td></tr>
+          <tr><td>Gunfire (homicide, shooting, shots fired)</td><td class="num">6</td><td class="num">0.12</td><td class="num">0.50&times;</td></tr>
           <tr><td>Property crime</td><td class="num">911</td><td class="num">18.3</td><td class="num">1.26&times;</td></tr>
         </tbody>
       </table>
       <p class="note">About 49,913 residents (2020 Census). Most common: theft (423), stolen vehicle (173), shoplifting (163), aggravated assault (105).</p>
+      <h3 class="hood__sub" id="downtown-dashboard-rating"><a href="#downtown-dashboard-rating">Dashboard rating</a></h3>
+      <p>Share of residents living on blocks the dashboard rates <span class="tier tier--ok">OK</span> 69%,
+        <span class="tier tier--caution">Caution</span> 31%, <span class="tier tier--avoid">Avoid</span> 0%.</p>
+      <div class="table-scroll"><table class="stat-table"><thead><tr><th>Neighborhood</th><th class="num">Violent</th><th class="num">Gunfire</th><th class="num">Property</th><th>Typical rating</th></tr></thead><tbody><tr><td>Van Vorst Park</td><td class="num">38</td><td class="num">2</td><td class="num">107</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td>Newport</td><td class="num">28</td><td class="num">0</td><td class="num">288</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>Harsimus Cove</td><td class="num">24</td><td class="num">0</td><td class="num">88</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td>Van Leer</td><td class="num">19</td><td class="num">0</td><td class="num">69</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>Metroplaza</td><td class="num">14</td><td class="num">1</td><td class="num">43</td><td><span class="note">few residents</span></td></tr><tr><td>Hamilton Park</td><td class="num">6</td><td class="num">3</td><td class="num">50</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td>Village</td><td class="num">9</td><td class="num">0</td><td class="num">25</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>Paulus Hook</td><td class="num">7</td><td class="num">0</td><td class="num">59</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>Hoboken Yards</td><td class="num">5</td><td class="num">0</td><td class="num">15</td><td><span class="note">few residents</span></td></tr><tr><td>Liberty Harbor</td><td class="num">5</td><td class="num">0</td><td class="num">36</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>Bates</td><td class="num">7</td><td class="num">0</td><td class="num">24</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td>Harborside</td><td class="num">4</td><td class="num">0</td><td class="num">21</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>Exchange Place</td><td class="num">3</td><td class="num">0</td><td class="num">17</td><td><span class="note">few residents</span></td></tr><tr><td>Gregory Park</td><td class="num">3</td><td class="num">0</td><td class="num">43</td><td><span class="note">few residents</span></td></tr><tr><td>Powerhouse</td><td class="num">2</td><td class="num">0</td><td class="num">26</td><td><span class="note">few residents</span></td></tr></tbody></table></div>
+      <p class="note">Incidents inside each official neighborhood's boundary, 2026 so far. The typical rating is
+        that of the neighborhood's median census-tract point.</p>
     </section>
     <section class="hood" aria-labelledby="heights">
       <h2 class="hood__title" id="heights"><a href="#heights">Heights</a></h2>
@@ -80,10 +124,18 @@
         <thead><tr><th>2026 so far</th><th class="num">Incidents</th><th class="num">Per 1,000 residents</th><th class="num">vs. city average</th></tr></thead>
         <tbody>
           <tr><td>Violent crime</td><td class="num">127</td><td class="num">2.1</td><td class="num">0.45&times;</td></tr>
+          <tr><td>&nbsp;&nbsp;of which robbery</td><td class="num">28</td><td class="num">0.5</td><td class="num">0.43&times;</td></tr>
+          <tr><td>Gunfire (homicide, shooting, shots fired)</td><td class="num">0</td><td class="num">0.00</td><td class="num">0.00&times;</td></tr>
           <tr><td>Property crime</td><td class="num">476</td><td class="num">7.9</td><td class="num">0.54&times;</td></tr>
         </tbody>
       </table>
       <p class="note">About 60,532 residents (2020 Census). Most common: theft (268), aggravated assault (94), stolen vehicle (93), burglary (59).</p>
+      <h3 class="hood__sub" id="heights-dashboard-rating"><a href="#heights-dashboard-rating">Dashboard rating</a></h3>
+      <p>Share of residents living on blocks the dashboard rates <span class="tier tier--ok">OK</span> 100%,
+        <span class="tier tier--caution">Caution</span> 0%, <span class="tier tier--avoid">Avoid</span> 0%.</p>
+      <div class="table-scroll"><table class="stat-table"><thead><tr><th>Neighborhood</th><th class="num">Violent</th><th class="num">Gunfire</th><th class="num">Property</th><th>Typical rating</th></tr></thead><tbody><tr><td>Hudson City</td><td class="num">55</td><td class="num">0</td><td class="num">178</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>Sparrow Hill</td><td class="num">13</td><td class="num">0</td><td class="num">59</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>Western Slope</td><td class="num">17</td><td class="num">0</td><td class="num">68</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>Waverly</td><td class="num">15</td><td class="num">0</td><td class="num">47</td><td><span class="note">few residents</span></td></tr><tr><td>Mount Pleasant</td><td class="num">9</td><td class="num">0</td><td class="num">40</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>Washington Village</td><td class="num">8</td><td class="num">0</td><td class="num">26</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>Palisade</td><td class="num">5</td><td class="num">0</td><td class="num">34</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>Reservoir</td><td class="num">5</td><td class="num">0</td><td class="num">22</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>Meadowlands</td><td class="num">0</td><td class="num">0</td><td class="num">2</td><td><span class="tier tier--ok">OK</span></td></tr></tbody></table></div>
+      <p class="note">Incidents inside each official neighborhood's boundary, 2026 so far. The typical rating is
+        that of the neighborhood's median census-tract point.</p>
     </section>
     <section class="hood" aria-labelledby="journal-square">
       <h2 class="hood__title" id="journal-square"><a href="#journal-square">Journal Square</a></h2>
@@ -93,15 +145,23 @@
       <h3 class="hood__sub" id="journal-square-transit"><a href="#journal-square-transit">Getting to Manhattan</a></h3>
       <p>Journal Square PATH (trains to Midtown 33rd St and World Trade Center) and a major bus terminal.</p>
       <h3 class="hood__sub" id="journal-square-crime"><a href="#journal-square-crime">Crime</a></h3>
-      <p>Per-resident rates look high mainly because the area is small and commercial: many visitors and few residents. Most incidents are theft. Rates per resident overstate the risk for people who live here.</p>
+      <p>The busiest commercial hub in the city. Most incidents are theft, but robbery and assault cluster around the transit centre and Kennedy Boulevard, so blocks right next to the square score Caution under the dashboard&#x27;s rules. Side streets toward the Heights and St. Joseph&#x27;s are calmer.</p>
       <table class="stat-table">
         <thead><tr><th>2026 so far</th><th class="num">Incidents</th><th class="num">Per 1,000 residents</th><th class="num">vs. city average</th></tr></thead>
         <tbody>
           <tr><td>Violent crime</td><td class="num">95</td><td class="num">5.7</td><td class="num">1.23&times;</td></tr>
+          <tr><td>&nbsp;&nbsp;of which robbery</td><td class="num">27</td><td class="num">1.6</td><td class="num">1.50&times;</td></tr>
+          <tr><td>Gunfire (homicide, shooting, shots fired)</td><td class="num">1</td><td class="num">0.06</td><td class="num">0.25&times;</td></tr>
           <tr><td>Property crime</td><td class="num">387</td><td class="num">23.2</td><td class="num">1.60&times;</td></tr>
         </tbody>
       </table>
       <p class="note">About 16,706 residents (2020 Census). Most common: theft (243), stolen vehicle (66), aggravated assault (60), burglary (38).</p>
+      <h3 class="hood__sub" id="journal-square-dashboard-rating"><a href="#journal-square-dashboard-rating">Dashboard rating</a></h3>
+      <p>Share of residents living on blocks the dashboard rates <span class="tier tier--ok">OK</span> 10%,
+        <span class="tier tier--caution">Caution</span> 90%, <span class="tier tier--avoid">Avoid</span> 0%.</p>
+      <div class="table-scroll"><table class="stat-table"><thead><tr><th>Neighborhood</th><th class="num">Violent</th><th class="num">Gunfire</th><th class="num">Property</th><th>Typical rating</th></tr></thead><tbody><tr><td>Journal Square</td><td class="num">60</td><td class="num">0</td><td class="num">272</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td>St.Joes</td><td class="num">16</td><td class="num">0</td><td class="num">32</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td>St. Aedens</td><td class="num">11</td><td class="num">0</td><td class="num">66</td><td><span class="note">few residents</span></td></tr><tr><td>Mill Creek</td><td class="num">8</td><td class="num">1</td><td class="num">17</td><td><span class="tier tier--ok">OK</span></td></tr></tbody></table></div>
+      <p class="note">Incidents inside each official neighborhood's boundary, 2026 so far. The typical rating is
+        that of the neighborhood's median census-tract point.</p>
     </section>
     <section class="hood" aria-labelledby="west-side">
       <h2 class="hood__title" id="west-side"><a href="#west-side">West Side</a></h2>
@@ -116,10 +176,18 @@
         <thead><tr><th>2026 so far</th><th class="num">Incidents</th><th class="num">Per 1,000 residents</th><th class="num">vs. city average</th></tr></thead>
         <tbody>
           <tr><td>Violent crime</td><td class="num">133</td><td class="num">3.5</td><td class="num">0.76&times;</td></tr>
+          <tr><td>&nbsp;&nbsp;of which robbery</td><td class="num">26</td><td class="num">0.7</td><td class="num">0.64&times;</td></tr>
+          <tr><td>Gunfire (homicide, shooting, shots fired)</td><td class="num">11</td><td class="num">0.29</td><td class="num">1.21&times;</td></tr>
           <tr><td>Property crime</td><td class="num">508</td><td class="num">13.5</td><td class="num">0.93&times;</td></tr>
         </tbody>
       </table>
       <p class="note">About 37,611 residents (2020 Census). Most common: theft (251), aggravated assault (84), burglary (80), shoplifting (75).</p>
+      <h3 class="hood__sub" id="west-side-dashboard-rating"><a href="#west-side-dashboard-rating">Dashboard rating</a></h3>
+      <p>Share of residents living on blocks the dashboard rates <span class="tier tier--ok">OK</span> 52%,
+        <span class="tier tier--caution">Caution</span> 31%, <span class="tier tier--avoid">Avoid</span> 18%.</p>
+      <div class="table-scroll"><table class="stat-table"><thead><tr><th>Neighborhood</th><th class="num">Violent</th><th class="num">Gunfire</th><th class="num">Property</th><th>Typical rating</th></tr></thead><tbody><tr><td>Marion</td><td class="num">46</td><td class="num">6</td><td class="num">118</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>West Side</td><td class="num">37</td><td class="num">1</td><td class="num">145</td><td><span class="tier tier--avoid">Avoid</span></td></tr><tr><td>Bayside</td><td class="num">29</td><td class="num">1</td><td class="num">194</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>St. Pete</td><td class="num">17</td><td class="num">2</td><td class="num">68</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td>West End</td><td class="num">6</td><td class="num">1</td><td class="num">21</td><td><span class="note">few residents</span></td></tr><tr><td>Lincoln Park</td><td class="num">3</td><td class="num">0</td><td class="num">5</td><td><span class="tier tier--ok">OK</span></td></tr><tr><td>Hackensack</td><td class="num">1</td><td class="num">0</td><td class="num">4</td><td><span class="note">few residents</span></td></tr></tbody></table></div>
+      <p class="note">Incidents inside each official neighborhood's boundary, 2026 so far. The typical rating is
+        that of the neighborhood's median census-tract point.</p>
     </section>
     <section class="hood" aria-labelledby="bergen-lafayette">
       <h2 class="hood__title" id="bergen-lafayette"><a href="#bergen-lafayette">Bergen-Lafayette</a></h2>
@@ -129,15 +197,23 @@
       <h3 class="hood__sub" id="bergen-lafayette-transit"><a href="#bergen-lafayette-transit">Getting to Manhattan</a></h3>
       <p>No PATH station; Grove Street and Journal Square PATH are reachable by bus or a longer walk, and the light rail runs along its eastern edge.</p>
       <h3 class="hood__sub" id="bergen-lafayette-crime"><a href="#bergen-lafayette-crime">Crime</a></h3>
-      <p>The highest area-wide violent rate in the city, but it varies a lot block by block. Several of the new buildings near Liberty State Park sit on some of the calmer blocks in the city, which is why the dashboard scores each listing by its own surroundings instead of by area.</p>
+      <p>The highest violent-crime rate in the city, close to double the city average per resident, and the most gunfire. It is concentrated in Jackson Hill and along Martin Luther King Drive, Ocean Avenue and lower Bergen Avenue. The new buildings near Liberty State Park sit on calmer blocks, but the dashboard never rates any part of this area better than Caution.</p>
       <table class="stat-table">
         <thead><tr><th>2026 so far</th><th class="num">Incidents</th><th class="num">Per 1,000 residents</th><th class="num">vs. city average</th></tr></thead>
         <tbody>
           <tr><td>Violent crime</td><td class="num">374</td><td class="num">8.6</td><td class="num">1.85&times;</td></tr>
+          <tr><td>&nbsp;&nbsp;of which robbery</td><td class="num">102</td><td class="num">2.3</td><td class="num">2.18&times;</td></tr>
+          <tr><td>Gunfire (homicide, shooting, shots fired)</td><td class="num">18</td><td class="num">0.41</td><td class="num">1.70&times;</td></tr>
           <tr><td>Property crime</td><td class="num">814</td><td class="num">18.7</td><td class="num">1.29&times;</td></tr>
         </tbody>
       </table>
       <p class="note">About 43,591 residents (2020 Census). Most common: theft (446), aggravated assault (233), stolen vehicle (134), theft from auto (127).</p>
+      <h3 class="hood__sub" id="bergen-lafayette-dashboard-rating"><a href="#bergen-lafayette-dashboard-rating">Dashboard rating</a></h3>
+      <p>Share of residents living on blocks the dashboard rates <span class="tier tier--ok">OK</span> 0%,
+        <span class="tier tier--caution">Caution</span> 27%, <span class="tier tier--avoid">Avoid</span> 73%. Because its violent rate per resident is more than 1.25 times the city's, no listing here is rated better than Caution.</p>
+      <div class="table-scroll"><table class="stat-table"><thead><tr><th>Neighborhood</th><th class="num">Violent</th><th class="num">Gunfire</th><th class="num">Property</th><th>Typical rating</th></tr></thead><tbody><tr><td>Jackson Hill</td><td class="num">413</td><td class="num">31</td><td class="num">656</td><td><span class="tier tier--avoid">Avoid</span></td></tr><tr><td>Bergen Hill</td><td class="num">89</td><td class="num">5</td><td class="num">274</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td>Lafayette</td><td class="num">18</td><td class="num">0</td><td class="num">78</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td>Lafayette Industrial</td><td class="num">13</td><td class="num">1</td><td class="num">35</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td>Liberty State Park</td><td class="num">3</td><td class="num">0</td><td class="num">11</td><td><span class="note">few residents</span></td></tr><tr><td>Canal Crossing</td><td class="num">1</td><td class="num">0</td><td class="num">12</td><td><span class="note">few residents</span></td></tr><tr><td>LSP Industrial</td><td class="num">1</td><td class="num">0</td><td class="num">7</td><td><span class="note">few residents</span></td></tr></tbody></table></div>
+      <p class="note">Incidents inside each official neighborhood's boundary, 2026 so far. The typical rating is
+        that of the neighborhood's median census-tract point.</p>
     </section>
     <section class="hood" aria-labelledby="greenville">
       <h2 class="hood__title" id="greenville"><a href="#greenville">Greenville</a></h2>
@@ -147,15 +223,23 @@
       <h3 class="hood__sub" id="greenville-transit"><a href="#greenville-transit">Getting to Manhattan</a></h3>
       <p>No PATH station; light rail stops at Danforth Avenue, Richard Street, Martin Luther King Drive and West Side Avenue.</p>
       <h3 class="hood__sub" id="greenville-crime"><a href="#greenville-crime">Crime</a></h3>
-      <p>Violent crime per resident is somewhat above the city average; property crime is below it.</p>
+      <p>Violent crime per resident is well above the city average (more than 1.25 times), with most of it in South Greenville, State College and around Our Lady of Mercy. Port Liberte and Society Hill are quiet gated enclaves. The dashboard never rates any part of this area better than Caution.</p>
       <table class="stat-table">
         <thead><tr><th>2026 so far</th><th class="num">Incidents</th><th class="num">Per 1,000 residents</th><th class="num">vs. city average</th></tr></thead>
         <tbody>
           <tr><td>Violent crime</td><td class="num">298</td><td class="num">5.8</td><td class="num">1.26&times;</td></tr>
+          <tr><td>&nbsp;&nbsp;of which robbery</td><td class="num">45</td><td class="num">0.9</td><td class="num">0.82&times;</td></tr>
+          <tr><td>Gunfire (homicide, shooting, shots fired)</td><td class="num">27</td><td class="num">0.53</td><td class="num">2.17&times;</td></tr>
           <tr><td>Property crime</td><td class="num">672</td><td class="num">13.1</td><td class="num">0.90&times;</td></tr>
         </tbody>
       </table>
       <p class="note">About 51,298 residents (2020 Census). Most common: theft (322), aggravated assault (208), theft from auto (132), stolen vehicle (110).</p>
+      <h3 class="hood__sub" id="greenville-dashboard-rating"><a href="#greenville-dashboard-rating">Dashboard rating</a></h3>
+      <p>Share of residents living on blocks the dashboard rates <span class="tier tier--ok">OK</span> 0%,
+        <span class="tier tier--caution">Caution</span> 81%, <span class="tier tier--avoid">Avoid</span> 19%. Because its violent rate per resident is more than 1.25 times the city's, no listing here is rated better than Caution.</p>
+      <div class="table-scroll"><table class="stat-table"><thead><tr><th>Neighborhood</th><th class="num">Violent</th><th class="num">Gunfire</th><th class="num">Property</th><th>Typical rating</th></tr></thead><tbody><tr><td>South Greenville</td><td class="num">62</td><td class="num">5</td><td class="num">119</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td>State College</td><td class="num">29</td><td class="num">1</td><td class="num">120</td><td><span class="tier tier--avoid">Avoid</span></td></tr><tr><td>Our Lady of Mercy</td><td class="num">30</td><td class="num">1</td><td class="num">83</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td>Greenville Yards</td><td class="num">4</td><td class="num">1</td><td class="num">11</td><td><span class="note">few residents</span></td></tr><tr><td>Port Liberte</td><td class="num">2</td><td class="num">0</td><td class="num">7</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td>Society Hill</td><td class="num">1</td><td class="num">0</td><td class="num">15</td><td><span class="tier tier--caution">Caution</span></td></tr><tr><td>Country Village</td><td class="num">0</td><td class="num">0</td><td class="num">11</td><td><span class="note">few residents</span></td></tr></tbody></table></div>
+      <p class="note">Incidents inside each official neighborhood's boundary, 2026 so far. The typical rating is
+        that of the neighborhood's median census-tract point.</p>
     </section>
 
     <section class="hood" aria-labelledby="hoboken">
@@ -213,15 +297,21 @@
     <section class="hood" aria-labelledby="in-the-dashboard">
       <h2 class="hood__title" id="in-the-dashboard"><a href="#in-the-dashboard">In the Dashboard</a></h2>
       <p>Area averages hide a lot: one area can contain both calm and busy blocks. So each Jersey City listing is
-        scored on its own surroundings: the number of violent incidents within 0.25 miles of it, compared with
-        the same count at every residential census-tract point in the city.</p>
+        scored on its own surroundings. Every 2026 incident around it counts by how serious it is:</p>
+      <div class="table-scroll"><table class="stat-table">
+        <thead><tr><th>Incident</th><th class="num">Weight</th></tr></thead>
+        <tbody><tr><td>Homicide</td><td class="num">5</td></tr><tr><td>Shooting Hit</td><td class="num">4</td></tr><tr><td>Shots Fired</td><td class="num">3</td></tr><tr><td>Robbery</td><td class="num">2</td></tr><tr><td>Rape</td><td class="num">2</td></tr><tr><td>Aggravated Assault</td><td class="num">1</td></tr><tr><td>Burglary</td><td class="num">0.25</td></tr></tbody>
+      </table></div>
+      <p>Incidents within 0.25 miles count fully and those out to 0.5 miles count half. The total is compared with
+        the same score at every residential census-tract point in the city:</p>
       <ul>
-        <li>Below the 75th percentile (fewer than 33 incidents nearby): no change to Match.</li>
-        <li>75th to 90th percentile (33&ndash;62 incidents): Match &times; 0.9.</li>
-        <li>90th percentile and up (63+ incidents): Match &times; 0.75.</li>
+        <li><span class="tier tier--ok">OK</span> Below the city median (50th percentile, a score under 65.5): no change to Match.</li>
+        <li><span class="tier tier--caution">Caution</span> 50th to 80th percentile (a score of 65.5 to 128.25): Match &times; 0.7, and the listing ranks below every OK one.</li>
+        <li><span class="tier tier--avoid">Avoid</span> 80th percentile and up (a score of 128.25 or more): Match &times; 0.35, and the listing is taken off the dashboard.</li>
+        <li>A listing in Bergen-Lafayette or Greenville, where violent crime per resident is more than 1.25 times the city average, is rated Caution at best.</li>
       </ul>
-      <p>Listings in other towns use the town-wide FBI rate; all four nearby towns report lower violent crime per resident
-        than Jersey City, so they are not discounted. Trust scores are never affected by location.</p>
+      <p>Listings in other towns use the town-wide FBI rate, and a town with a higher rate than Jersey City's is rated Caution. Hoboken and
+        Weehawken are both lower and are not discounted. Trust scores are never affected by location.</p>
     </section>
     <section class="hood" aria-labelledby="sources">
       <h2 class="hood__title" id="sources"><a href="#sources">Sources</a></h2>
@@ -230,9 +320,13 @@
         <li>City of Jersey City <a href="https://data.jerseycitynj.gov" target="_blank" rel="noopener">open data</a> &mdash; official neighborhood boundaries and 2020 census tracts.</li>
         <li>US Census Bureau <a href="https://tigerweb.geo.census.gov" target="_blank" rel="noopener">TIGERweb</a> &mdash; town boundaries.</li>
         <li>FBI <a href="https://cde.ucr.cjis.gov" target="_blank" rel="noopener">Crime Data Explorer</a> &mdash; 2024 offenses known to law enforcement, by town.</li>
+        <li>Patch, <a href="https://patch.com/new-jersey/jersey-city/jersey-city-crime-statistics-drop-25-percent-city-says" target="_blank" rel="noopener">Jersey City Crime Statistics Drop 25 Percent, City Says</a>, and Hudson County View, <a href="https://hudsoncountyview.com/jersey-city-crime-data-shows-nearly-25-average-decline-officials-say/" target="_blank" rel="noopener">Jersey City crime data shows nearly 25% average decline</a> (November 2026).</li>
+        <li>City of Jersey City, <a href="https://jerseycity.hosted.civiclive.com/news/findings_of_j_c_p_d_crime_data_audit" target="_blank" rel="noopener">findings of the JCPD crime data audit</a> (June 9, 2026) and <a href="https://jerseycity.hosted.civiclive.com/news/solomon___public_safety_launch_crime_data_portal" target="_blank" rel="noopener">launch of the crime data portal</a> (June 11, 2026).</li>
+        <li>New Jersey Monitor, <a href="https://newjerseymonitor.com/2026/01/06/shootings-record-low-new-jersey/" target="_blank" rel="noopener">shootings hit a record low in New Jersey</a> (January 2026).</li>
+        <li>Third-party neighborhood rankings (modelled estimates, for comparison only): <a href="https://www.areavibes.com/jersey+city-nj/crime" target="_blank" rel="noopener">AreaVibes</a>, <a href="https://www.neighborhoodscout.com/nj/jersey-city/greenville" target="_blank" rel="noopener">NeighborhoodScout</a>, <a href="https://www.homesnacks.com/worst-neighborhoods-in-jersey-city-nj/" target="_blank" rel="noopener">HomeSnacks</a>.</li>
       </ul>
       <p class="note">Population is assigned to an area by each census tract's centre point, so small areas are approximate.
-        Data built 2026-11-27.</p>
+        Data built 2026-11-29.</p>
     </section>
   </main>
   </div>

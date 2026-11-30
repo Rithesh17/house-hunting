@@ -96,6 +96,7 @@ function openDetail(d, push = true) {
 
 function syncFromUrl() {
   const d = byId.get(linkedId());
+  if (d && detail.open && current?.id === d.id) return;   // already showing it: keep its scroll state
   if (d) openDetail(d, false); else if (detail.open) detail.close();
 }
 
@@ -124,6 +125,17 @@ detail.addEventListener("close", () => {
   if (leaving || !linkedId()) return;
   if (history.state?.id) history.back();             // opened here: step back to the list
   else history.replaceState(null, "", location.pathname);  // arrived via a shared link
+});
+
+// Thumbnail strip: show that photo in the main slider without touching the URL (a #photo-N
+// hash would add history entries and re-render the card, resetting both strips).
+detail.addEventListener("click", e => {
+  const thumb = e.target.closest(".thumbs__item");
+  if (!thumb) return;
+  e.preventDefault();
+  const photo = detail.querySelector(thumb.hash), track = photo?.parentElement;
+  if (photo) track.scrollTo({ left: track.scrollLeft + photo.getBoundingClientRect().left - track.getBoundingClientRect().left,
+                              behavior: "smooth" });
 });
 
 // Copy: the full address as written. Share: a link to this listing (plain URL + rich hyperlink).

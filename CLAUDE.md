@@ -223,6 +223,10 @@ This is the full cycle. Run it end to end:
    at a time; if the page shows Off market / no longer available / rented / a
    home-value page instead of a rental (Zillow "ghost" listing) →
    `db.set_status(conn, pid, "removed")` with a reject_reason saying why.
+   **PAUSED (user, 2026-11-29): skip the by-hand Zillow + Apartments.com re-check of
+   EXISTING rows on every run until the user says to resume it.** New Zillow/Apartments
+   listings are still gathered and vetted (step 1b); the scripted CL + Zumper checks
+   still run.
 1b. **Manual gather — BY HAND via headful chromerpc, NO scripts** (see
    `MANUAL_SOURCES.md` + **BROWSER = MANUAL, ALWAYS**). Two things, same one-step-at-a-
    time, screenshot-every-step discipline: (a) **Zillow + Apartments.com from scratch**
@@ -265,7 +269,10 @@ This is the full cycle. Run it end to end:
    **Writes** verdicts to `data/_verdicts_*.json`.
 3. `py scripts/vet/apply_verdicts.py` (merges the batch files; reject rooms/etc., keep
    scams flagged), then delete the batch files.
-4. `py scripts/vet/dedup.py` (re-cluster with the new verdicts so primaries are best).
+4. `py scripts/vet/dedup.py` (re-cluster with the new verdicts so primaries are best),
+   then `py scripts/vet/match_reasons.py` (rewrites the "Location: …" sentence of every
+   kept row's `match_reason` from the current crime model, so the Low Match note agrees
+   with the area tier sync publishes; also re-run after rebuilding the crime model).
 4a. **Stage 3 — FLAG confirmed scams on Craigslist (MANUAL, headful, NO scripts).**
    For every **Craigslist** row this run confirmed as a scam (verdict
    `legit_label == "likely-scam"`, OR a `disposition:"reject"` whose reason is a scam

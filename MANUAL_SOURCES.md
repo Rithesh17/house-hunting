@@ -124,6 +124,9 @@ Off market, "no longer available", rented, or a home-value page instead of a ren
 only when no in-scope unit is listed any more. Craigslist (`check_links.py`) and
 Zumper (missing from the live map pins, in `fetch_zumper.py`) are checked by script.
 
+**PAUSED (user, 2026-11-29):** don't re-check existing Zillow / Apartments.com rows on
+any run until the user asks for it again. Keep gathering NEW listings from both sites.
+
 ## Zumper detail — list via API, detail BY HAND (bounded, never hangs)
 Zumper is not bot-walled at the LIST level — its map API is reliable — so unlike
 Zillow/Apartments we DO use a script for the list, but ONLY the list. `refresh.py`
@@ -201,3 +204,13 @@ need it standalone: a prebuilt binary may exist beside the repo, else
 `python3 -c "import sys;sys.path.insert(0,'scripts');import refresh;refresh.ensure_chromerpc()"`.
 When ALL stages (manual gather + vetting + outreach) are done, tear it down with
 `python3 scripts/refresh.py --teardown-chromerpc`.
+
+## Apartments.com photos (size codes + clean URLs)
+Photo URLs look like `https://images1.apartments.com/i2/<hash>/<code>/<name>.jpg`; `<code>` is a
+size preset, not a pixel width (`1024` returns HTTP 400). Measured 2026-11-27: `104` 180px,
+`105` 165px, `118` 330px, `115` 325px, `117` 650px, `110` 882px, `102/103` 984px, `114` 1024px,
+`113` 1080px, `111` 1240px, **`112` 1350x900 (use this for `image_urls`)**, `116` 2048px.
+The CDN refuses scripted downloads (403), so vetting uses by-hand gallery screenshots, but the
+browser loads the URLs fine, so the dashboard hotlinks them. When reading URLs out of the page
+HTML, cut each at the first `&quot;` / quote / backslash and de-duplicate; URLs embedded in
+JSON attributes otherwise keep a trailing `&quot;` and render as broken images.

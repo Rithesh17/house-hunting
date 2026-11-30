@@ -106,16 +106,19 @@ areas:
 #     2020 census tracts (population)
 #   * US Census TIGERweb: Hudson County town boundaries (Hoboken, Weehawken, ...)
 #   * FBI Crime Data Explorer 2024 (Table 8): town-level rates outside Jersey City
-# Tier (deliberately mild): inside JC, violent incidents within 0.25 mi of the listing
-# ranked against every census-tract point in the city -> <75th pct ok, 75-90th caution,
-# >=90th avoid. Outside JC: the town's FBI violent rate vs Jersey City's (all lower -> ok).
-# Match factors are softer than the SF model (caution x0.9, avoid x0.75).
+# Tier (STRICT, user 2026-11-29): inside JC, a severity-weighted incident score around
+# the listing (homicide 5, shooting 4, shots fired 3, robbery/rape 2, assault 1,
+# burglary 0.25; full weight within 0.25 mi, half to 0.5 mi) ranked against every
+# census-tract point in the city -> <50th pct ok, 50-80th caution, >=80th avoid.
+# Bergen-Lafayette + Greenville (violent rate > 1.25x the city's per resident) are
+# never better than caution. Outside JC: the town's FBI violent rate vs Jersey City's.
+# Match factors match the SF model (caution x0.7, avoid x0.35); avoid rows are purged.
 # Refresh the data a few times a year (re-run the build script, then sync).
 # The old hand-drawn name/zone circles (Greenville + Bergen-Lafayette avoid; Journal Sq /
 # McGinley / West Side caution) were opinion-based and are retired.
 crime_model:
   file: regions/jersey_city_crime.json
-  match_factor: { ok: 1.0, caution: 0.9, avoid: 0.75 }
+  match_factor: { ok: 1.0, caution: 0.7, avoid: 0.35 }
 
 # --- sources ----------------------------------------------------------------------
 craigslist:
