@@ -62,6 +62,7 @@ COLS = [
     "reject_reason", "dup_group", "legit_score", "legit_label", "red_flags",
     "low_polish", "fit_score", "is_1br1ba", "verdict_summary", "recommendation",
     "first_seen_at", "detail_fetched_at", "vetted_at", "notified",
+    "trust_reason", "match_reason", "unit_tags",
 ]
 
 _ZUMPER_ID_RE = re.compile(r"/(?:listings|apartment-buildings)/p?(\d+)")
@@ -147,6 +148,7 @@ def _primary_row(c: dict) -> dict:
         "recommendation": c.get("recommendation"),
         "trust_reason": c.get("trust_reason"),
         "match_reason": c.get("match_reason"),
+        "unit_tags": json.dumps(c["unit_tags"]) if c.get("unit_tags") is not None else None,
         "first_seen_at": c.get("first_seen_at"),
         "detail_fetched_at": c.get("first_seen_at") or db.now(),  # skip re-fetch
         "vetted_at": db.now() if vetted else None,                # skip re-vet
@@ -237,6 +239,7 @@ def _reconcile(conn, c: dict, new_status: str) -> None:
         "recommendation": c.get("recommendation"),
         "trust_reason": c.get("trust_reason"),
         "match_reason": c.get("match_reason"),
+        "unit_tags": json.dumps(c["unit_tags"]) if c.get("unit_tags") is not None else None,
     }
     set_parts = ["status=?"] + [f"{k}=COALESCE(?,{k})" for k in vals]
     conn.execute(f"UPDATE listings SET {', '.join(set_parts)} WHERE id=?",

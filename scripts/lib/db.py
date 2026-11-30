@@ -114,7 +114,20 @@ CREATE TABLE IF NOT EXISTS blocklist (
 _ADDED_COLUMNS = {"dre_number": "TEXT", "verification": "TEXT", "source_extra": "TEXT",
                   "reply_email": "TEXT", "contact_fetched_at": "TEXT", "contact_name": "TEXT",
                   "contact_details": "TEXT", "building_name": "TEXT",
-                  "trust_reason": "TEXT", "match_reason": "TEXT"}
+                  "trust_reason": "TEXT", "match_reason": "TEXT", "unit_tags": "TEXT"}
+
+# Unit tags (user, 2026-11-30): things this unit LACKS that a renter would normally expect.
+# Shown as small chips in the dashboard's detail view; a normal unit has none. Assigned
+# at vetting from this fixed list, and only when the listing says so or the photos
+# clearly show it (never for "not mentioned").
+UNIT_TAGS = ["Shared laundry", "No laundry", "Kitchenette", "No living room", "Railroad layout",
+             "Den as bedroom", "Garden / basement level", "Walk-up", "Half bath"]
+
+
+def clean_tags(tags) -> list[str]:
+    """Keep only known tags, in UNIT_TAGS order (case-insensitive match)."""
+    want = {str(t).strip().lower() for t in (tags or [])}
+    return [t for t in UNIT_TAGS if t.lower() in want]
 
 
 def migrate(conn: sqlite3.Connection) -> None:

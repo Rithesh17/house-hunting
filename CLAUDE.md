@@ -194,7 +194,8 @@ Craigslist,"* *"any new places today?"* — run the pipeline below end to end.
   Apify `fetch_zillow.py` were **deleted** for this reason (the Zillow one had already
   broken on a leftover JS-eval call). You drive chromerpc's input gRPC for interaction
   (human mouse/scroll/keys), read the DOM only to extract info, screenshot every step,
-  sort newest, stop at the first >24h post, vet inline, then add keeps to the DB by
+  show newly-added first (Zillow sort Newest; Apartments.com the "New (N)" map pill) and
+  read back only to the last pull watermark, vet inline, then add keeps to the DB by
   hand (`source='zillow'`/`'apartments'`, real coords) so they join the same flow.
 All sources feed the SAME downstream (vetting, dedup, dashboard). `scripts/vet/dedup.py`
 merges the same unit ACROSS sources (by shared image id, address, OR rounded coords +
@@ -230,8 +231,10 @@ This is the full cycle. Run it end to end:
 1b. **Manual gather — BY HAND via headful chromerpc, NO scripts** (see
    `MANUAL_SOURCES.md` + **BROWSER = MANUAL, ALWAYS**). Two things, same one-step-at-a-
    time, screenshot-every-step discipline: (a) **Zillow + Apartments.com from scratch**
-   — open both sites yourself for SF + Berkeley, set the price cap, sort newest, walk
-   the results until you pass 24h, open each recent post slowly (screenshot + DOM-read),
+   — open both sites yourself for the active region, set the price cap, show newly-added
+   first (Zillow: sort Newest; Apartments.com: click the "New (N)" map pill — its "Last
+   Updated" sort is NOT newest-first), read back until you pass the prior run's
+   start-of-fetch watermark, open each recent post slowly (screenshot + DOM-read),
    vet inline, and insert keeps into the DB (`source='zillow'`/`'apartments'`, real
    coords). (b) **Zumper DETAIL** on each NEW stub (`source='zumper'`,
    `description IS NULL`) this run's pin-pull inserted — drive chromerpc yourself to its
@@ -599,6 +602,11 @@ do not penalize.
   }
 }
 ```
+`unit_tags` (Jersey City profile, user 2026-11-30): a list of what the unit LACKS that a renter
+would expect, from the fixed vocabulary `db.UNIT_TAGS` ("Shared laundry", "No laundry",
+"Kitchenette", "No living room", "Railroad layout", "Den as bedroom", "Garden / basement level",
+"Walk-up", "Half bath") — only when stated or clearly shown, `[]` for a normal unit. Shown as
+chips in the dashboard detail view (labels only, no filter).
 `verification` is the Stage-2 cross-check (omit a key you couldn't check; each is
 `{outcome, note}` where outcome ∈ verified/match/ok/plausible · neutral/unverified
 · flag/mismatch/scam/flood/implausible). It is stored, synced, and shown on the
@@ -683,6 +691,11 @@ NOT a 1BR/1BA, so `is_1br1ba:false`, but it is still top-priority — give it a
 - `dashboard/` — the public static site on Vercel (listing grid, `/map/`, `/neighborhood/`);
   reads Supabase with the public anon key. `scripts/area/build_crime_model.py` +
   `scripts/area/build_neighborhood_page.py` rebuild the crime model and the article.
+  `scripts/area/build_pois.py` rebuilds the OpenStreetMap amenities file (profile
+  `amenities.file`; one Overpass query, rebuild every week or two) behind the detail
+  card's **Nearby** section; `scripts/lib/nearby.py` turns it into the per-unit lines
+  (grocery / gym / coffee / restaurant count / laundromat only without in-unit laundry)
+  that `sync_supabase.py` publishes in the `nearby` column.
 - Layout: `scripts/{lib,fetch,vet,publish,outreach,area,ops}/` — see `scripts/README.md`.
   Every script runs from the repo root (`py scripts/<group>/<name>.py`); each folder's
   `_paths.py` puts the other folders on `sys.path`, so modules import flat (`import db`).

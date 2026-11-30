@@ -119,6 +119,11 @@ areas:
 crime_model:
   file: regions/jersey_city_crime.json
   match_factor: { ok: 1.0, caution: 0.7, avoid: 0.35 }
+# Nearby amenities (the detail card's "Nearby" section): grocery / gym / coffee /
+# restaurants / laundromat within ~10 min walk, from OpenStreetMap. Built by
+# `py scripts/area/build_pois.py` (one Overpass query; rebuild every week or two).
+amenities:
+  file: regions/jersey_city_pois.json
 
 # --- sources ----------------------------------------------------------------------
 craigslist:

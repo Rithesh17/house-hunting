@@ -94,10 +94,14 @@ def main() -> None:
             print(f"  skip {pid} (not in DB)")
             continue
         db.save_verdict(conn, pid, v)
-        # Optional one-line reasons, given when Trust / Match is below 70 (shown in the detail view).
+        # Optional one-line reasons, given when Trust / Match is below 80 (shown in the detail view).
         for key in ("trust_reason", "match_reason"):
             if key in v:
                 conn.execute(f"UPDATE listings SET {key}=? WHERE id=?", (v[key] or None, pid))
+        # Unit tags: what the unit lacks (db.UNIT_TAGS); unknown values are dropped.
+        if "unit_tags" in v:
+            conn.execute("UPDATE listings SET unit_tags=? WHERE id=?",
+                         (json.dumps(db.clean_tags(v["unit_tags"])), pid))
         # Stage-1 semantic detail entry: trust the subagent's corrected fields.
         enrich = dict(v.get("enrich") or {})
         # Back-compat: a top-level room_type / sqft_estimate folds into enrich.

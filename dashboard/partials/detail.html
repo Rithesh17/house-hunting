@@ -49,9 +49,19 @@
             <a class="directions-link" data-slot="walk_url" target="_blank" rel="noopener">Directions<span class="directions-link__icon" aria-hidden="true"></span></a>
           </div>
         </div>
+        <ul class="unit-tags" data-slot="unit_tags" aria-label="What this unit lacks"></ul>
         <section class="detail__section">
           <h3 class="detail__label">Neighborhood</h3>
           <p class="detail__text"><a class="detail__link" data-slot="region_link"></a></p>
+        </section>
+        <section class="detail__section">
+          <h3 class="detail__label detail__label--info">Nearby
+            <span class="info" tabindex="0" role="button" aria-label="About Nearby" aria-describedby="nearby-tip">
+              <span class="info__icon" aria-hidden="true">i</span>
+              <span class="info__tip" role="tooltip" id="nearby-tip">Amenities close to this unit, roughly within a 10 minute walk radius</span>
+            </span>
+          </h3>
+          <dl class="nearby" data-slot="nearby"></dl>
         </section>
         <section class="detail__section">
           <h3 class="detail__label">Verdict</h3>

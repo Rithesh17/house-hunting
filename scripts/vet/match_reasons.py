@@ -2,7 +2,7 @@
 crime model, so the "Low Match" note always agrees with the area tier sync will publish.
 
 The subagent's fit_score rates the UNIT only; geo.display_match() folds the area tier in
-at sync time. Whenever that displayed Match is below 70 the dashboard shows match_reason,
+at sync time. Whenever that displayed Match is below 80 the dashboard shows match_reason,
 so it must say why: the unit part (written at vetting) plus one deterministic
 "Location: ..." sentence generated here. Re-run after the crime model or the
 `match_factor`s change, and after each vetting wave:
@@ -14,7 +14,7 @@ import re
 import db
 import geo
 
-LOW = 70  # same bar as apply_verdicts: reasons are shown when Match < 70
+LOW = 80  # same bar as apply_verdicts / sync: reasons are shown when Match < 80 (user, 2026-11-30)
 LEGACY = re.compile(r"violent incidents|discount", re.I)   # old mild-model wording
 
 

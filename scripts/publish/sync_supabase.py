@@ -32,6 +32,7 @@ from dotenv import load_dotenv
 import common
 import db
 import geo
+import nearby
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 load_dotenv(os.path.join(ROOT, ".env"))
@@ -45,6 +46,9 @@ REST = f"{SUPABASE_URL}/rest/v1/listings" if SUPABASE_URL else None
 # unit-level resend guard still sees it, but not shown on the dashboard.
 # "new" = pulled but not yet vetted: only vetted listings are ever published.
 SKIP_STATUS = {"new", "rejected", "removed", "closed"}
+
+# The detail view's Low Trust / Low Match sections appear below this score (user, 2026-11-30).
+REASON_BAR = 80
 
 
 def _json_list(val):
@@ -184,6 +188,11 @@ def build_rows(conn) -> list[dict]:
             "path_station": nearest_midtown_path(primary.get("lat"), primary.get("lng"))[0],
             "path_miles": nearest_midtown_path(primary.get("lat"), primary.get("lng"))[1],
             "walk_url": walk_url(primary.get("lat"), primary.get("lng"), primary.get("address")),
+            # "Nearby" section: [[label, sentence], ...] from OpenStreetMap (scripts/lib/nearby.py);
+            # every source post of the unit is read for in-unit laundry.
+            "nearby": nearby.for_listing(primary.get("lat"), primary.get("lng"),
+                                         " ".join(f"{m.get('description') or ''} {m.get('verdict_summary') or ''}"
+                                                  for m in members)),
             "legit_score": primary.get("legit_score"),
             "legit_label": primary.get("legit_label"),
             "red_flags": _json_list(primary.get("red_flags")),
@@ -191,9 +200,14 @@ def build_rows(conn) -> list[dict]:
             # (the local fit_score stays the raw unit score).
             "fit_score": geo.display_match(primary.get("fit_score"), area["area_tier"]),
             "verdict_summary": primary.get("verdict_summary"),
+            # what the unit lacks: union over every source post of the unit (each was tagged
+            # from its own text/site facts, so one site may state what another omits)
+            "unit_tags": db.clean_tags([t for m in members for t in _json_list(m.get("unit_tags"))]),
             "recommendation": primary.get("recommendation"),
-            "trust_reason": primary.get("trust_reason"),
-            "match_reason": primary.get("match_reason"),
+            # Low Trust / Low Match notes: shown only when that score is below REASON_BAR.
+            "trust_reason": primary.get("trust_reason") if (primary.get("legit_score") or 0) < REASON_BAR else None,
+            "match_reason": (primary.get("match_reason")
+                             if (geo.display_match(primary.get("fit_score"), area["area_tier"]) or 0) < REASON_BAR else None),
             "status": primary.get("status"),
             "sources": [_source_entry(m) for m in members],
             "first_seen_at": primary.get("first_seen_at"),

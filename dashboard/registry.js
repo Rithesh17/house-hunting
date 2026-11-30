@@ -5,12 +5,25 @@ const SUPABASE_URL = "https://tlgxbeglgcfftjfmdicf.supabase.co";
 // Public anon key: row-level security allows SELECT only (read-only), safe to ship.
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRsZ3hiZWdsZ2NmZnRqZm1kaWNmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE1NDQ1MjMsImV4cCI6MjA5NzEyMDUyM30.5IAInHbccMeG9oRGi0vOwBUNFUg96rdxhbYdfIW1puc";
 const COLUMNS = "id,url,source,price,bedrooms,bathrooms,image_urls,building_name,address,lat,lng,street,locality,short_address,region," +
-                "path_station,path_miles,walk_url,legit_score,fit_score,legit_label,area_tier," +
+                "path_station,path_miles,walk_url,nearby,unit_tags,legit_score,fit_score,legit_label,area_tier," +
                 "verdict_summary,recommendation,red_flags,trust_reason,match_reason,first_seen_at";
 const ORDER = { ok: 0, caution: 1, avoid: 2 };
 const SITE_NAMES = { zillow: "Zillow", zumper: "Zumper", craigslist: "Craigslist", apartments: "Apartments.com", streeteasy: "StreetEasy" };
 const SITE_LOGOS = { zillow: "/icons/zillow.svg", zumper: "/icons/zumper.svg", craigslist: "/icons/craigslist.svg",
                      apartments: "/icons/apartments-logo.png" };
+// Unit tags (what a unit lacks; vocabulary = scripts/lib/db.py UNIT_TAGS): the hover text
+// for each tag, the same on every listing.
+const TAG_INFO = {
+  "Shared laundry": "Washer and dryer are shared or in the building, not inside the unit.",
+  "No laundry": "The listing says there's no washer or dryer, in the unit or the building.",
+  "Kitchenette": "No full kitchen: a kitchenette without a full-size stove or oven.",
+  "No living room": "There's no separate living room.",
+  "Railroad layout": "Rooms run in a line, so you walk through one room to reach the next.",
+  "Den as bedroom": "One of the counted bedrooms is really a den, office or windowless room.",
+  "Garden / basement level": "The unit is fully or partly below street level.",
+  "Walk-up": "No elevator, and the unit is on the 3rd floor or higher.",
+  "Half bath": "One of the counted bathrooms is a half bath (toilet and sink, no shower).",
+};
 const slug = s => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const money = v => `$${Math.round(v).toLocaleString("en-US")}`;
 const k = v => v >= 1000 ? `$${+(v / 1000).toFixed(1)}K` : `$${v}`;
@@ -44,6 +57,22 @@ function fillSlots(root, d) {
     } else if (key === "price") el.textContent = v == null ? "Price on request" : money(v);
     else if (key === "path_miles") el.textContent = v == null ? "" : v.toFixed(1);
     else if (key === "path") el.toggleAttribute("data-near", d.path_miles != null && d.path_miles < 0.1);
+    else if (key === "nearby") el.replaceChildren(...(v || []).map(([label, text]) => {   // [[label, sentence], ...]
+      const row = Object.assign(document.createElement("div"), { className: "nearby__row" });
+      row.append(Object.assign(document.createElement("dt"), { className: "nearby__label", textContent: label }),
+                 Object.assign(document.createElement("dd"), { className: "nearby__text", textContent: text }));
+      return row;
+    }));
+    else if (key === "unit_tags") el.replaceChildren(...(v || []).map((t, i) => {   // what the unit lacks (labels only)
+      const li = Object.assign(document.createElement("li"), { className: "unit-tags__tag", tabIndex: 0, textContent: t });
+      const tip = TAG_INFO[t];
+      if (tip) {
+        li.setAttribute("aria-describedby", `tag-tip-${i}`);
+        li.append(Object.assign(document.createElement("span"), { className: "info__tip", id: `tag-tip-${i}`, textContent: tip }));
+        li.lastChild.setAttribute("role", "tooltip");
+      }
+      return li;
+    }));
     else if (key === "red_flags") el.replaceChildren(...(d.red_flags || []).map(t => Object.assign(document.createElement("li"), { textContent: t })));
     else if (key === "url") el.href = d.url || "#";
     else if (key === "walk_url") { if (v) el.href = v; else el.removeAttribute("href"); }

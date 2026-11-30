@@ -23,7 +23,7 @@ import each other flat (`import db`, `import common`).
 | `vet/` | Research bundles (`research` + `verify_dre`, `owner_lookup`, `market_comps`), vetting batches (`batches`), applying verdicts (`apply_verdicts`), cross-source dedup (`dedup`). |
 | `publish/` | Cloud read-model (`sync_supabase`, `hydrate_from_supabase`), cleanup (`purge_db`, `purge_images`), Telegram digest (`notify`). |
 | `outreach/` | Email (`send_email`, `read_replies`). Never run automatically. |
-| `area/` | Official crime model (`build_crime_model`) and the `/neighborhood/` article (`build_neighborhood_page`). |
+| `area/` | Official crime model (`build_crime_model`), the `/neighborhood/` article (`build_neighborhood_page`) and the OSM amenities file for the Nearby section (`build_pois`). |
 | `ops/` | `win_refresh.ps1`, an optional Windows Task Scheduler wrapper. |
 
 ## A refresh, in order
@@ -38,3 +38,4 @@ import each other flat (`import db`, `import common`).
 
 Crime model (a few times a year): `py scripts/area/build_crime_model.py` then
 `py scripts/area/build_neighborhood_page.py`, then sync.
+Amenities (every week or two): `py scripts/area/build_pois.py`, then sync.

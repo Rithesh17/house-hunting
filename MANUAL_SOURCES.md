@@ -67,12 +67,18 @@ the usual newest-first stop applies. After inserting keeps by hand, run
 1. **Navigate** to the search, **warm up** (a human wheel-scroll or two), screenshot.
 2. **Set the price filter** to the cap (config `max_price`, currently $2000) by
    clicking the filter UI (or, fine, a price-capped search URL). Screenshot to confirm.
-3. **Sort by newest** (Zillow: "Sort → Newest"; Apartments: "Sort → Last Updated").
-   It defaults to Recommended/Best-Match — you MUST change it or you'll read stale posts.
-4. **Walk the results top-down.** Because it's newest-first, read each card's recency
-   and **STOP at the first listing older than ~24h** (i.e. "2 days ago" or more —
-   "Updated today / N hours ago / yesterday" are in; "2 days ago" is out). Read each
-   in-scope card's link + price + beds/baths + type off the DOM.
+3. **Show newly added first, then read back only to the last pull (user, 2026-11-30).**
+   - **Zillow:** sort Newest (`sort: days` in the search state). Cards carry "N hours
+     ago / Updated yesterday / 1 day ago" — read page by page and **STOP once cards pass
+     the prior run's start-of-fetch watermark** (`last_pull_<region>` in the meta table).
+   - **Apartments.com:** click the **"New (N)" pill** on the map (`button.map-pill-new`,
+     bottom-left; the page heading switches to "Newest … N Rentals Available"). That is
+     the site's own newly-added set — read every page of it and skip unit ids already
+     seen in earlier runs. Do NOT walk the full result set with "Sort → Last Updated":
+     that sort is by last *touch* (managed buildings re-update daily and sit on top), it
+     is not monotonic, and cards have no date, so it gives no point to stop at
+     (11-30 run: never-seen cards were spread across all 18 pages).
+4. **Read each in-scope card's** link + price + beds/baths + type off the DOM.
 5. **Open each in-scope listing slowly**: navigate to it, wait, scroll down with a
    scroll *gesture* (see gotcha below), screenshot the photos, and read the DOM for
    price / beds / baths / sqft / address / **description** / photos / contact.
@@ -95,6 +101,15 @@ the same one-step-at-a-time, screenshot-every-step, ONE-pass-per-listing discipl
 throttles repeated reply requests per IP, so if a reveal doesn't resolve, stop and retry
 on a later run — never loop.
 
+## Site facts → unit tags (user, 2026-11-30)
+Every hand-gathered listing also saves the SITE's own amenity facts next to its body, so
+the vetting agent can set `unit_tags` (see `data/_vet_brief.md`) from what the site offers as
+well as the description: Zillow → `resoFacts` (laundryFeatures, appliances, bathroomsFull/Half,
+levels, basement, interiorFeatures, at-a-glance facts) appended as `[Zillow facts] …`;
+Apartments.com → the "Home Details" / amenities block appended as `[Apartments.com amenities] …`;
+Zumper → the AMENITIES list appended as `[Zumper amenities] …`. Craigslist's attribute tags
+("w/d in unit", "laundry in bldg") are already in `source_extra.raw.raw_attrs`.
+
 ## Recency reality
 - **Zillow** cards show "Updated today / N hours ago / Updated yesterday / N days ago".
   `homedetails/...` pages have a real **description** (lazy-loaded — scroll to load it,
@@ -102,7 +117,8 @@ on a later run — never loop.
   are sparse: address + a fact or two, often no description — record what's there and
   move on.
 - **Apartments.com** lists managed buildings and has **no reliable per-card timestamp**;
-  "Last Updated" sort is the best you get. **The `?sk=newest` (or any URL sort param) is
+  use the **"New (N)" map pill** for newly-added units (step 3 above); "Last Updated" sort
+  is NOT a substitute. **The `?sk=newest` (or any URL sort param) is
   IGNORED — the page silently stays on "Default" (Best Match).** You MUST set it in the
   UI: click the sort button (`#sortSearchIcon`, top-right), then in `ul.sortMenu` click the
   `li.searchResultSortOption` whose text is **"Last Updated"** (options: Default, Rent low→high,

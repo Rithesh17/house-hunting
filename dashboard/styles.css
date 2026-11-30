@@ -292,7 +292,33 @@ html:has(.detail[open]) { overflow: hidden; }
                    -webkit-mask: url("icons/map.svg") center / contain no-repeat; mask: url("icons/map.svg") center / contain no-repeat; }
 .maps-link:not([href]) { display: none; }
 .detail__section { display: flex; flex-direction: column; gap: 4px; }
-.detail__section:has(.detail__text:empty), .detail__section:has(.detail__flags:empty) { display: none; }
+.detail__section:has(.detail__text:empty), .detail__section:has(.detail__flags:empty),
+.detail__section:has(.nearby:empty) { display: none; }
+/* "Nearby": one short line per amenity; the radius is explained once, by the (i) tooltip */
+.detail__label--info { position: relative; display: flex; align-items: center; gap: 6px; }  /* tooltip anchors here, inside the panel */
+.info { display: inline-flex; cursor: help; border-radius: 50%; }
+.info:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.info__icon { display: grid; place-items: center; width: 14px; height: 14px; border: 1px solid currentColor; border-radius: 50%;
+              font: italic 700 9px/1 var(--serif-text); letter-spacing: 0; text-transform: none; }
+.info__tip { position: absolute; top: calc(100% + 6px); left: 0; z-index: 3; width: max-content; max-width: min(260px, 100%);
+             padding: 7px 10px; background: var(--paper); border: 1px solid var(--rule); border-radius: 3px;
+             color: var(--ink); font-size: .8rem; line-height: 1.4; letter-spacing: 0; text-transform: none;
+             box-shadow: 0 4px 14px rgb(0 0 0 / .45); visibility: hidden; opacity: 0; transition: opacity .12s; }
+.info:hover .info__tip, .info:focus-visible .info__tip { visibility: visible; opacity: 1; }
+.nearby { margin: 0; display: flex; flex-direction: column; gap: 5px; font-size: .88rem; line-height: 1.45; }
+.nearby__row { display: grid; grid-template-columns: 6.6em 1fr; gap: 8px; }
+.nearby__label { color: var(--muted); }
+.nearby__text { margin: 0; }
+/* Unit tags: what the unit lacks. Plain translucent boxes, NO gold border (gold borders
+   mean clickable); no heading. Hidden when the unit has none. */
+.unit-tags { position: relative;   /* each tag's hover text anchors to the row, so it stays inside the panel */
+             display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.unit-tags:empty { display: none; }
+.unit-tags__tag { padding: 3px 9px; border-radius: 3px; background: rgb(239 230 210 / .09);
+                  color: var(--ink); font-size: .78rem; line-height: 1.4; cursor: help; }
+.unit-tags__tag:hover, .unit-tags__tag:focus-visible { background: rgb(239 230 210 / .16); outline: none; }
+.unit-tags__tag .info__tip { max-width: min(280px, 100%); }
+.unit-tags__tag:hover .info__tip, .unit-tags__tag:focus-visible .info__tip { visibility: visible; opacity: 1; }
 .detail__label { margin: 0; font-size: .72rem; font-weight: 400; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
 .detail__text { margin: 0; font-size: .9rem; line-height: 1.5; }
 .detail__flags { margin: 0; padding-left: 0; list-style-position: inside; display: flex; flex-direction: column; gap: 4px; font-size: .88rem; }
