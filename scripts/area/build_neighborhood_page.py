@@ -343,6 +343,8 @@ page = f"""<!doctype html>
     </section>
   </main>
   </div>
+  <script src="/config.js"></script>
+  <script src="/search.js"></script>
 </body>
 </html>
 """

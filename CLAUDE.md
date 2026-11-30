@@ -689,7 +689,8 @@ NOT a 1BR/1BA, so `is_1br1ba:false`, but it is still top-priority — give it a
 - `scripts/publish/sync_supabase.py` — publish the minimal cloud read-model to Supabase.
 - `scripts/lib/db.py` — SQLite schema + CLI (`init`, `list`, `show`, `set-status`).
 - `dashboard/` — the public static site on Vercel (listing grid, `/map/`, `/neighborhood/`);
-  reads Supabase with the public anon key. `scripts/area/build_crime_model.py` +
+  reads Supabase with the public anon key (`dashboard/config.js`, shared by `registry.js` and
+  `search.js` — the navbar's fuzzy search over building name + address, top 5 results). `scripts/area/build_crime_model.py` +
   `scripts/area/build_neighborhood_page.py` rebuild the crime model and the article.
   `scripts/area/build_pois.py` rebuilds the OpenStreetMap amenities file (profile
   `amenities.file`; one Overpass query, rebuild every week or two) behind the detail

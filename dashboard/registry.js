@@ -1,9 +1,8 @@
 // The Property Registry — data loading and binding only. Presentation lives in the
 // pages (index.html: list + card template; map/index.html: map), the shared detail
 // view partials/detail.html (a native <dialog>), and styles.css.
-const SUPABASE_URL = "https://tlgxbeglgcfftjfmdicf.supabase.co";
-// Public anon key: row-level security allows SELECT only (read-only), safe to ship.
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRsZ3hiZWdsZ2NmZnRqZm1kaWNmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE1NDQ1MjMsImV4cCI6MjA5NzEyMDUyM30.5IAInHbccMeG9oRGi0vOwBUNFUg96rdxhbYdfIW1puc";
+const SUPABASE_URL = window.REGISTRY_CONFIG.url;        // config.js (shared with search.js)
+const SUPABASE_ANON_KEY = window.REGISTRY_CONFIG.key;   // public anon key: SELECT only
 const COLUMNS = "id,url,source,price,bedrooms,bathrooms,image_urls,building_name,address,lat,lng,street,locality,short_address,region," +
                 "path_station,path_miles,walk_url,nearby,unit_tags,legit_score,fit_score,legit_label,area_tier," +
                 "verdict_summary,recommendation,red_flags,trust_reason,match_reason,first_seen_at";
@@ -464,6 +463,7 @@ async function load() {
     const rows = (await r.json()).filter(d => d.legit_label !== "likely-scam")
       .sort((a, b) => (ORDER[a.area_tier] ?? 3) - (ORDER[b.area_tier] ?? 3) || (b.fit_score ?? -1) - (a.fit_score ?? -1));
     rows.forEach(d => byId.set(d.id, d));
+    window.REGISTRY_ROWS = rows;   // navbar search (search.js) reuses these instead of fetching again
     if (PAGE === "map") initMap(rows); else initList(rows);
     addEventListener("popstate", syncFromUrl);
     syncFromUrl();
