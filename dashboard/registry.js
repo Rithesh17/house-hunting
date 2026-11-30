@@ -4,7 +4,7 @@
 const SUPABASE_URL = window.REGISTRY_CONFIG.url;        // config.js (shared with search.js)
 const SUPABASE_ANON_KEY = window.REGISTRY_CONFIG.key;   // public anon key: SELECT only
 const COLUMNS = "id,url,source,price,bedrooms,bathrooms,image_urls,building_name,address,lat,lng,street,locality,short_address,region," +
-                "path_station,path_miles,walk_url,nearby,unit_tags,legit_score,fit_score,legit_label,area_tier,area_note," +
+                "path_station,path_miles,walk_url,nearby,unit_tags,legit_score,fit_score,legit_label,area_tier,area_note,area_counts," +
                 "verdict_summary,recommendation,red_flags,trust_reason,match_reason,first_seen_at";
 const ORDER = { ok: 0, caution: 1, avoid: 2 };
 const SITE_NAMES = { zillow: "Zillow", zumper: "Zumper", craigslist: "Craigslist", apartments: "Apartments.com", streeteasy: "StreetEasy" };
@@ -77,8 +77,23 @@ function fillSlots(root, d) {
       const tip = Object.assign(document.createElement("span"), { className: "info__tip", id: "safety-tip" });
       tip.setAttribute("role", "tooltip");
       tip.append(Object.assign(document.createElement("strong"), { textContent: `${s.label}: ` }), s.text);
-      if (d.area_note) tip.append(document.createElement("br"), Object.assign(document.createElement("span"),
-        { className: "info__tip-note", textContent: d.area_note }));
+      // area_counts: incidents around the block, as a small table
+      const ac = d.area_counts;
+      if (ac) {
+        const table = Object.assign(document.createElement("table"), { className: "info__tip-table" });
+        const row = (cells, head) => {
+          const tr = document.createElement("tr");
+          cells.forEach((c, i) => tr.append(Object.assign(document.createElement(head || i === 0 ? "th" : "td"), { textContent: c })));
+          return tr;
+        };
+        table.append(row(["Radius", "Gunshots", "Assaults/​Robberies"], true),
+                     row(["Quarter mile", ...ac.quarter]), row(["Half mile", ...ac.half]));
+        tip.append(table);
+      }
+      // area_note: one line per "\n"; the last line is the data source, in small text
+      const lines = (d.area_note || "").split("\n").filter(Boolean);
+      lines.forEach((line, i) => tip.append(Object.assign(document.createElement("span"),
+        { className: i === lines.length - 1 ? "info__tip-src" : "info__tip-line", textContent: line })));
       el.setAttribute("aria-describedby", "safety-tip");
       el.replaceChildren(s.label, tip);
     }
@@ -227,8 +242,21 @@ function makeCard(d) {
   return card;
 }
 
-function addOptions(name, values) {
-  for (const v of values) form.elements[name].append(new Option(v, v));
+// A checklist filter (popover on phones, inline in the desktop sidebar): one ticked-by-default
+// checkbox per value.
+function buildChecklist(name, values, label = v => v) {
+  $(`[data-options="${name}"]`)?.replaceChildren(...values.map(v => {
+    const row = Object.assign(document.createElement("label"), { className: "bedbath__option" });
+    const box = Object.assign(document.createElement("input"), { type: "checkbox", name, value: v });
+    box.checked = box.defaultChecked = true;
+    row.append(box, document.createTextNode(label(v)));
+    return row;
+  }));
+}
+// "All x" when every box (or none) is ticked, the single pick, or "N x".
+function checklistSummary(name, picked, all, plural, label = v => v) {
+  const n = form.querySelectorAll(`[name="${name}"]`).length;
+  return !picked.length || picked.length === n ? all : picked.length === 1 ? label(picked[0]) : `${picked.length} ${plural}`;
 }
 
 // Filters (home list and map): match listing data, then show the matching cards / pins.
@@ -243,10 +271,12 @@ function apply() {
   const f = Object.fromEntries(new FormData(form));
   const combos = new FormData(form).getAll("bedbath");   // multi-select: any of the ticked combos
   const sources = new FormData(form).getAll("source");
+  const stations = new FormData(form).getAll("station"), regions = new FormData(form).getAll("region");
   const safety = new FormData(form).getAll("safety");                  // block rating: ok (Safe) / caution / avoid
   const tmin = +f.tmin || 0, mmin = +f.mmin || 0;                      // minimum Trust / Match
   const lo = Math.min(+f.pmin, +f.pmax), hi = Math.max(+f.pmin, +f.pmax), top = +form.elements.pmax.max;
-  const others = ROWS.filter(d => (!f.station || d.path_station === f.station) && (!f.region || d.region === f.region) &&
+  const others = ROWS.filter(d => (!stations.length || stations.includes(d.path_station)) &&
+                                  (!regions.length || regions.includes(d.region)) &&
                                   (!combos.length || combos.includes(bedbathKey(d))) &&
                                   (!sources.length || sources.includes(d.source)) &&
                                   (!safety.length || safety.includes(d.area_tier)) &&
@@ -277,16 +307,18 @@ function apply() {
   const isDefault = boxes.every(b => b.checked === b.defaultChecked);
   bind("bedbath-summary", isDefault ? "2+ beds" : !combos.length || combos.length === boxes.length ? "Any beds / baths"
                         : combos.length === 1 ? bedbathLabel(combos[0]) : `${combos.length} selected`);
-  const srcBoxes = [...form.querySelectorAll('[name="source"]')];
-  bind("source-summary", !sources.length || sources.length === srcBoxes.length ? "All sources"
-                       : sources.length === 1 ? SITE_NAMES[sources[0]] || sources[0] : `${sources.length} sources`);
+  bind("source-summary", checklistSummary("source", sources, "All sources", "sources", v => SITE_NAMES[v] || v));
+  const allStations = checklistSummary("station", stations, "", "") === "";
+  const allRegions = checklistSummary("region", regions, "", "") === "";
+  bind("station-summary", checklistSummary("station", stations, "All stations", "stations"));
+  bind("region-summary", checklistSummary("region", regions, "All neighborhoods", "neighborhoods"));
   const safeBoxes = [...form.querySelectorAll('[name="safety"]')];
   const allSafety = !safety.length || safety.length === safeBoxes.length;
   bind("safety-summary", allSafety ? "Any safety" : safety.map(s => SAFETY[s]?.label || s).join(" + "));
   bind("score-summary", tmin || mmin ? [tmin && `Trust ${tmin}+`, mmin && `Match ${mmin}+`].filter(Boolean).join(" · ") : "Any score");
   bind("tmin-value", tmin ? `${tmin}+` : "Any");
   bind("mmin-value", mmin ? `${mmin}+` : "Any");
-  form.toggleAttribute("data-active", ["station", "region"].some(n => f[n]) || !isDefault || lo > 0 || hi < top ||
+  form.toggleAttribute("data-active", !allStations || !allRegions || !isDefault || lo > 0 || hi < top ||
                                       !allSafety || tmin > 0 || mmin > 0);
   saveFilters();
   bind("count", `Showing ${shown.length} listing${shown.length === 1 ? "" : "s"}`);
@@ -295,7 +327,8 @@ function apply() {
 function initFilters(rows) {
   ROWS = rows;
   const uniq = key => [...new Set(rows.map(d => d[key]).filter(v => v != null))].sort((a, b) => a < b ? -1 : 1);
-  addOptions("region", uniq("region"));
+  buildChecklist("station", uniq("path_station"));
+  buildChecklist("region", uniq("region"));
   const keys = [...new Set(rows.map(bedbathKey))].filter(x => !x.includes("?"))
     .sort((a, b) => a.split("-").map(Number).reduce((s, n, i) => s || n - b.split("-").map(Number)[i], 0));
   $('[data-options="bedbath"]').replaceChildren(...keys.map(key => {
@@ -315,24 +348,29 @@ function initFilters(rows) {
   // "Clear filters" clears everything, including Beds/Baths (every combination, 1-beds too).
   // Only a first visit starts at the "2+ beds" default.
   form.addEventListener("reset", () => setTimeout(() => {
-    form.querySelectorAll('[name="bedbath"], [name="source"], [name="safety"]').forEach(b => { b.checked = true; });
+    form.querySelectorAll('[name="bedbath"], [name="source"], [name="safety"], [name="station"], [name="region"]')
+      .forEach(b => { b.checked = true; });
     apply();
   }));
-  $('[data-options="source"]').replaceChildren(...[...new Set(rows.map(d => d.source).filter(Boolean))].sort().map(s => {
-    const label = Object.assign(document.createElement("label"), { className: "bedbath__option" });
-    const box = Object.assign(document.createElement("input"), { type: "checkbox", name: "source", value: s });
-    box.checked = box.defaultChecked = true;
-    label.append(box, document.createTextNode(SITE_NAMES[s] || s));
-    return label;
-  }));
+  buildChecklist("source", uniq("source"), v => SITE_NAMES[v] || v);
   restoreFilters();
+  // Desktop main page: the filters sit in a left sidebar, each a row that opens in place,
+  // so a click on its toggle expands it instead of opening the phone popover.
+  form.addEventListener("click", e => {
+    const t = e.target.closest(".filter__control[popovertarget]");
+    if (!t || !SIDEBAR.matches || !form.closest(".browse")) return;
+    e.preventDefault();
+    const f = t.closest(".filter");
+    t.setAttribute("aria-expanded", String(f.toggleAttribute("data-open")));
+  });
 }
 
 // The same filters carry between the home page and the map (saved in this browser).
 // Checklists save what the viewer CHANGED from the default (ticked or unticked), so an
 // option that appears later (a new source, a new bed/bath combo) starts at its default.
 const FILTER_KEY = "registry.filters.v3";   // v3: checklists store changes from the default
-const CHECKLISTS = ["bedbath", "source", "safety"];
+const CHECKLISTS = ["bedbath", "source", "safety", "station", "region"];
+const SIDEBAR = matchMedia("(min-width: 1100px)");   // = the sidebar breakpoint in styles.css
 function saveFilters() {
   const data = Object.fromEntries(new FormData(form));
   for (const name of CHECKLISTS) {
@@ -372,7 +410,7 @@ function onSort(e) {
   form.querySelectorAll(".sort__btn").forEach(b => b.setAttribute("aria-checked", String(b === btn)));
   btn.dataset.dir = dir;
   bind("sort-summary", key === "rank" ? btn.textContent : `${btn.textContent} ${dir === "asc" ? "↑" : "↓"}`);
-  $("#sort-menu").hidePopover();
+  if ($("#sort-menu").matches(":popover-open")) $("#sort-menu").hidePopover();
   const val = c => c.dataset[key] === "" ? null : +c.dataset[key];
   const cards = [...list.querySelectorAll(".card")].sort((a, b) => {
     const x = val(a), y = val(b);

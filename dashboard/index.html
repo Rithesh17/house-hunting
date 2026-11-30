@@ -20,6 +20,7 @@
       <h1 class="masthead__title">The Property Registry</h1>
     </header>
 
+    <div class="browse">
     <div class="filter-bar">
       <input class="filter-bar__switch" type="checkbox" id="filters-open" />
       <input class="filter-bar__switch" type="checkbox" id="sort-open" />
@@ -27,7 +28,7 @@
         <label class="filter-bar__toggle filter-bar__toggle--filters" for="filters-open">Filters</label>
         <label class="filter-bar__toggle filter-bar__toggle--sort" for="sort-open">Sort</label>
       </div>
-      <form class="filters" aria-label="Filter listings" data-role="filters">
+      <form class="filters" id="filters-form" aria-label="Filter listings" data-role="filters">
         <div class="filter price-filter">
           <span class="filter__label" id="price-label">Price</span>
           <button type="button" class="filter__control price-filter__toggle" popovertarget="price-panel"
@@ -46,21 +47,17 @@
             </div>
           </div>
         </div>
-        <div class="filter">
-          <label class="filter__label" for="f-station">Nearest PATH</label>
-          <select class="filter__control" id="f-station" name="station">
-            <option value="">All stations</option>
-            <option>Journal Square</option>
-            <option>Grove Street</option>
-            <option>Newport</option>
-            <option>Hoboken</option>
-          </select>
+        <div class="filter stationfilter">
+          <span class="filter__label" id="station-label">Nearest PATH</span>
+          <button type="button" class="filter__control stationfilter__toggle" popovertarget="station-menu"
+                  aria-describedby="station-label"><output data-bind="station-summary">All stations</output></button>
+          <fieldset class="bedbath__menu stationfilter__menu" id="station-menu" popover aria-label="Nearest PATH station (choose any)" data-options="station"></fieldset>
         </div>
-        <div class="filter">
-          <label class="filter__label" for="f-region">Neighborhood</label>
-          <select class="filter__control" id="f-region" name="region" data-options="region">
-            <option value="">All neighborhoods</option>
-          </select>
+        <div class="filter regionfilter">
+          <span class="filter__label" id="region-label">Neighborhood</span>
+          <button type="button" class="filter__control regionfilter__toggle" popovertarget="region-menu"
+                  aria-describedby="region-label"><output data-bind="region-summary">All neighborhoods</output></button>
+          <fieldset class="bedbath__menu regionfilter__menu" id="region-menu" popover aria-label="Neighborhoods (choose any)" data-options="region"></fieldset>
         </div>
         <div class="filter bedbath">
           <span class="filter__label" id="bedbath-label">Beds / Baths</span>
@@ -95,7 +92,7 @@
             <input class="scorefilter__range" type="range" name="mmin" min="0" max="100" step="5" value="0" aria-label="Minimum Match" />
           </div>
         </div>
-        <button type="reset" class="filters__reset" aria-label="Clear filters" title="Clear filters"><span class="filters__reset-text">Clear filters</span></button>
+        <button type="reset" class="filters__reset filters__reset--inline" aria-label="Clear filters" title="Clear filters"><span class="filters__reset-text">Clear filters</span></button>
       <div class="filter sort">
         <span class="filter__label" id="sort-label">Sort by</span>
         <button type="button" class="filter__control sort__toggle" popovertarget="sort-menu"
@@ -110,6 +107,10 @@
         </div>
       </div>
       </form>
+      <div class="filter-bar__head">
+        <span class="filter-bar__title">Filters</span>
+        <button type="reset" form="filters-form" class="filter-bar__clear">Clear filters</button>
+      </div>
     </div>
 
     <p class="results-count"><output data-bind="count">Loading&hellip;</output></p>
@@ -117,6 +118,7 @@
     <section class="listings" aria-label="Listings" data-role="list">
       <p class="listings__empty">No listings match these filters.</p>
     </section>
+    </div>
   </main>
 
   <template id="card-template">

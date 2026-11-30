@@ -224,7 +224,7 @@ def incident_counts(lat, lng) -> dict:
     m = _crime_model()
     cfg = m["cfg"]
     near, far = cfg.get("near_mi", 0.25) * 1.609344, cfg.get("far_mi", 0.5) * 1.609344
-    c = {"gunfire_near": 0, "gunfire_far": 0, "violent_near": 0}
+    c = {"gunfire_near": 0, "gunfire_far": 0, "violent_near": 0, "violent_far": 0}
     for a, b, w in m["weighted_points"]:
         if abs(a - lat) > 0.009 or abs(b - lng) > 0.012:
             continue
@@ -232,8 +232,9 @@ def incident_counts(lat, lng) -> dict:
         if w in GUNFIRE_W:
             c["gunfire_near"] += d <= near
             c["gunfire_far"] += d <= far
-        elif w in VIOLENT_W and d <= near:
-            c["violent_near"] += 1
+        elif w in VIOLENT_W:
+            c["violent_near"] += d <= near
+            c["violent_far"] += d <= far   # shown in the hover only; the rules use violent_near
     return c
 
 
@@ -265,7 +266,8 @@ def _crime_tier(lat, lng, m) -> dict:
 
 
 def area_note(info: dict) -> str | None:
-    """One line for the detail view's safety box hover: what the rating is based on."""
+    """The detail view's safety box hover: what the rating is based on, one line per
+    newline. The LAST line is the data source (the dashboard shows it in small text)."""
     m = _crime_model()
     if not m or not info:
         return None
@@ -274,18 +276,28 @@ def area_note(info: dict) -> str | None:
         r = (m.get("town_rates_2024") or {}).get(info.get("area_name"), {})
         jc = (m.get("town_rates_2024") or {}).get("Jersey City", {})
         if r.get("violent_per_100k") and jc.get("violent_per_100k"):
-            return (f"{info['area_name']} publishes no block-level data. Town-wide, its violent crime rate is "
-                    f"{r['violent_per_100k'] / jc['violent_per_100k']:.1f}x Jersey City's (FBI 2024).")
-        return f"{info.get('area_name')} publishes no block-level data; rated from the town as a whole."
+            return (f"{info['area_name']} publishes no block-level data.\nTown-wide, its violent crime rate is "
+                    f"{r['violent_per_100k'] / jc['violent_per_100k']:.1f}x Jersey City's.\n"
+                    f"Data from the FBI Crime Data Explorer, 2024")
+        return f"{info.get('area_name')} publishes no block-level data; rated from the town as a whole.\nFBI 2024"
     if "gunfire_near" not in info:
         return None
-    g, gf, v = info["gunfire_near"], info["gunfire_far"], info["violent_near"]
-    s = (f"Within a quarter mile in {yr} so far: {g} gunfire incident{'s' * (g != 1)} and {v} robber"
-         f"{'ies' if v != 1 else 'y'} or assault{'s' * (v != 1)}; {gf} gunfire incident{'s' * (gf != 1)} "
-         f"within half a mile (JCPD).")
+    # the counts themselves go out as area_counts (a table in the hover); the note keeps
+    # only the extra context and the source line
+    lines = []
     if info.get("floored"):
-        s += f" {info['area_name']} as a whole has a high violent-crime rate, so it is rated Caution at best."
-    return s
+        lines.append(f"{info['area_name']} as a whole has a high violent-crime rate, so it is rated Caution at best.")
+    lines.append(f"Data gathered from the Jersey City Police Department in {yr} so far")
+    return "\n".join(lines)
+
+
+def area_counts(info: dict) -> dict | None:
+    """Gunfire and assault/robbery counts around a Jersey City block, for the hover's
+    table: {"quarter": [gunfire, violent], "half": [gunfire, violent]}. None outside JC."""
+    if not info or "gunfire_near" not in info:
+        return None
+    return {"quarter": [info["gunfire_near"], info["violent_near"]],
+            "half": [info["gunfire_far"], info.get("violent_far", 0)]}
 
 
 def nearest_midtown_path(lat, lng) -> tuple[str | None, float | None]:

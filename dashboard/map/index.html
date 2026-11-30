@@ -38,21 +38,17 @@
           </div>
         </div>
       </div>
-      <div class="filter">
-        <label class="filter__label" for="f-station">Nearest PATH</label>
-        <select class="filter__control" id="f-station" name="station">
-          <option value="">All stations</option>
-          <option>Journal Square</option>
-          <option>Grove Street</option>
-          <option>Newport</option>
-          <option>Hoboken</option>
-        </select>
+      <div class="filter stationfilter">
+        <span class="filter__label" id="station-label">Nearest PATH</span>
+        <button type="button" class="filter__control stationfilter__toggle" popovertarget="station-menu"
+                aria-describedby="station-label"><output data-bind="station-summary">All stations</output></button>
+        <fieldset class="bedbath__menu stationfilter__menu" id="station-menu" popover aria-label="Nearest PATH station (choose any)" data-options="station"></fieldset>
       </div>
-      <div class="filter">
-        <label class="filter__label" for="f-region">Neighborhood</label>
-        <select class="filter__control" id="f-region" name="region" data-options="region">
-          <option value="">All neighborhoods</option>
-        </select>
+      <div class="filter regionfilter">
+        <span class="filter__label" id="region-label">Neighborhood</span>
+        <button type="button" class="filter__control regionfilter__toggle" popovertarget="region-menu"
+                aria-describedby="region-label"><output data-bind="region-summary">All neighborhoods</output></button>
+        <fieldset class="bedbath__menu regionfilter__menu" id="region-menu" popover aria-label="Neighborhoods (choose any)" data-options="region"></fieldset>
       </div>
       <div class="filter bedbath">
         <span class="filter__label" id="bedbath-label">Beds / Baths</span>

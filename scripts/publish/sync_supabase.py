@@ -163,6 +163,7 @@ def build_rows(conn) -> list[dict]:
             "area_tier": area["area_tier"],
             # what the Safe / Caution / Avoid box is based on (its hover text)
             "area_note": geo.area_note(area),
+            "area_counts": geo.area_counts(area),   # gunfire / assaults-robberies table in that hover
             "source": primary.get("source"),
             "url": primary.get("url"),
             "title": primary.get("title"),
