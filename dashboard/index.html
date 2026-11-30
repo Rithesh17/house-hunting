@@ -74,7 +74,28 @@
                   aria-describedby="source-label"><output data-bind="source-summary">All sources</output></button>
           <fieldset class="bedbath__menu srcfilter__menu" id="source-menu" popover aria-label="Sources (choose any)" data-options="source"></fieldset>
         </div>
-        <button type="reset" class="filters__reset">Clear filters</button>
+        <div class="filter safefilter">
+          <span class="filter__label" id="safety-label">Safety</span>
+          <button type="button" class="filter__control safefilter__toggle" popovertarget="safety-menu"
+                  aria-describedby="safety-label"><output data-bind="safety-summary">Any safety</output></button>
+          <fieldset class="bedbath__menu safefilter__menu" id="safety-menu" popover aria-label="Safety (choose any)">
+            <label class="bedbath__option"><input type="checkbox" name="safety" value="ok" checked />Safe</label>
+            <label class="bedbath__option"><input type="checkbox" name="safety" value="caution" checked />Caution</label>
+            <label class="bedbath__option"><input type="checkbox" name="safety" value="avoid" checked />Avoid</label>
+          </fieldset>
+        </div>
+        <div class="filter scorefilter">
+          <span class="filter__label" id="score-label">Trust / Match</span>
+          <button type="button" class="filter__control scorefilter__toggle" popovertarget="score-panel"
+                  aria-describedby="score-label"><output data-bind="score-summary">Any score</output></button>
+          <div class="scorefilter__panel" id="score-panel" popover aria-label="Minimum Trust and Match">
+            <div class="scorefilter__row"><span class="filter__label">Min Trust</span><output data-bind="tmin-value">Any</output></div>
+            <input class="scorefilter__range" type="range" name="tmin" min="0" max="100" step="5" value="0" aria-label="Minimum Trust" />
+            <div class="scorefilter__row"><span class="filter__label">Min Match</span><output data-bind="mmin-value">Any</output></div>
+            <input class="scorefilter__range" type="range" name="mmin" min="0" max="100" step="5" value="0" aria-label="Minimum Match" />
+          </div>
+        </div>
+        <button type="reset" class="filters__reset" aria-label="Clear filters" title="Clear filters"><span class="filters__reset-text">Clear filters</span></button>
       <div class="filter sort">
         <span class="filter__label" id="sort-label">Sort by</span>
         <button type="button" class="filter__control sort__toggle" popovertarget="sort-menu"

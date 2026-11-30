@@ -11,7 +11,7 @@ The search region is a **profile**: `regions/<slug>.yaml`, selected by
 `jersey_city`** (set 2026-11-25; fresh start — both DBs cleared): Newport / Downtown JC,
 the Heights, Journal Square, Hoboken, Weehawken, Union City, West New York. Safety is rated per
 BLOCK from JCPD incidents (user 2026-11-30; rules in `regions/jersey_city.yaml` crime_model): Safe =
-no gunfire within ¼ mi, ≤1 within ½ mi, ≤2 robberies/assaults within ¼ mi; Avoid = any gunfire within
+no gunfire within ¼ mi, ≤1 within ½ mi, ≤8 robberies/assaults within ¼ mi; Avoid = any gunfire within
 ¼ mi or 40+ robberies/assaults (kept, badged); absolute avoid = 3+ gunfire or 80+ (purged); Caution
 = the rest; Hoboken/Weehawken Safe, Union City/WNY Caution as towns. Current user
 focus (2026-11-27): **whole 2BR/2BA only, ≤ $4,200** (≤ $5,000 only if exceptional),

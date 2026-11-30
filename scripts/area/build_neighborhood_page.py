@@ -32,7 +32,8 @@ JC_AREAS = {
                    "Exchange Place (World Trade Center only), and Hoboken just north. Hudson-Bergen Light Rail runs "
                    "along the waterfront.",
         "crime": "Violent crime per resident is below the city average, and Newport and the Hudson waterfront are the "
-                 "calmest blocks near a PATH station. But this year's shootings cluster around Hamilton Park, Harsimus "
+                 "calmest blocks near a PATH station: the residential waterfront there rates Safe, while the blocks "
+                 "right by the station and Newport Centre rate Caution. But this year's shootings cluster around Hamilton Park, Harsimus "
                  "and the blocks west of Grove Street, which puts them in Avoid. Property crime is above average, "
                  "driven by theft around Newport Centre and Grove Street.",
     },

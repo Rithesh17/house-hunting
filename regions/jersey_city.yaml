@@ -110,7 +110,7 @@ areas:
 # scaled to JCPD counts). Inside Jersey City each listing is rated from the JCPD incidents
 # around it in the model period (current year so far). "Gunfire" = homicide, shooting hit,
 # shots fired; "violent" = robbery, rape, aggravated assault. Near = 0.25 mi, far = 0.5 mi.
-#   safe (tier 'ok'): no gunfire near, at most 1 far, at most 2 violent near
+#   safe (tier 'ok'): no gunfire near, at most 1 far, at most 8 violent near
 #   avoid ("don't stay there"): any gunfire near, or 40+ violent near; kept on the dashboard
 #     with an Avoid box, EXCEPT absolute avoid (3+ gunfire near, or 80+ violent near), which
 #     is purged (geo.classify -> unsafe=True)
@@ -123,7 +123,7 @@ crime_model:
   match_factor: { ok: 1.0, caution: 0.85, avoid: 0.35 }
   near_mi: 0.25
   far_mi: 0.5
-  safe:     { gunfire_near_max: 0, gunfire_far_max: 1, violent_near_max: 2 }
+  safe:     { gunfire_near_max: 0, gunfire_far_max: 1, violent_near_max: 8 }   # 8 (was 2, user 2026-11-30): lets the Newport waterfront in
   avoid:    { gunfire_near_min: 1, violent_near_min: 40 }
   absolute: { gunfire_near_min: 3, violent_near_min: 80 }
   towns: { Hoboken: ok, Weehawken: ok, Union City: caution, West New York: caution }

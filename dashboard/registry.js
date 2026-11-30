@@ -243,10 +243,14 @@ function apply() {
   const f = Object.fromEntries(new FormData(form));
   const combos = new FormData(form).getAll("bedbath");   // multi-select: any of the ticked combos
   const sources = new FormData(form).getAll("source");
+  const safety = new FormData(form).getAll("safety");                  // block rating: ok (Safe) / caution / avoid
+  const tmin = +f.tmin || 0, mmin = +f.mmin || 0;                      // minimum Trust / Match
   const lo = Math.min(+f.pmin, +f.pmax), hi = Math.max(+f.pmin, +f.pmax), top = +form.elements.pmax.max;
   const others = ROWS.filter(d => (!f.station || d.path_station === f.station) && (!f.region || d.region === f.region) &&
                                   (!combos.length || combos.includes(bedbathKey(d))) &&
-                                  (!sources.length || sources.includes(d.source)));
+                                  (!sources.length || sources.includes(d.source)) &&
+                                  (!safety.length || safety.includes(d.area_tier)) &&
+                                  (d.legit_score ?? 0) >= tmin && (d.fit_score ?? 0) >= mmin);
   const shown = others.filter(d => (d.price ?? 0) >= lo && (d.price ?? 0) <= hi);
   const ids = new Set(shown.map(d => d.id));
   if (list) list.querySelectorAll(".card").forEach(c => { c.hidden = !ids.has(c.dataset.id); });
@@ -276,7 +280,14 @@ function apply() {
   const srcBoxes = [...form.querySelectorAll('[name="source"]')];
   bind("source-summary", !sources.length || sources.length === srcBoxes.length ? "All sources"
                        : sources.length === 1 ? SITE_NAMES[sources[0]] || sources[0] : `${sources.length} sources`);
-  form.toggleAttribute("data-active", ["station", "region"].some(n => f[n]) || !isDefault || lo > 0 || hi < top);
+  const safeBoxes = [...form.querySelectorAll('[name="safety"]')];
+  const allSafety = !safety.length || safety.length === safeBoxes.length;
+  bind("safety-summary", allSafety ? "Any safety" : safety.map(s => SAFETY[s]?.label || s).join(" + "));
+  bind("score-summary", tmin || mmin ? [tmin && `Trust ${tmin}+`, mmin && `Match ${mmin}+`].filter(Boolean).join(" · ") : "Any score");
+  bind("tmin-value", tmin ? `${tmin}+` : "Any");
+  bind("mmin-value", mmin ? `${mmin}+` : "Any");
+  form.toggleAttribute("data-active", ["station", "region"].some(n => f[n]) || !isDefault || lo > 0 || hi < top ||
+                                      !allSafety || tmin > 0 || mmin > 0);
   saveFilters();
   bind("count", `Showing ${shown.length} listing${shown.length === 1 ? "" : "s"}`);
 }
@@ -304,7 +315,7 @@ function initFilters(rows) {
   // "Clear filters" clears everything, including Beds/Baths (every combination, 1-beds too).
   // Only a first visit starts at the "2+ beds" default.
   form.addEventListener("reset", () => setTimeout(() => {
-    form.querySelectorAll('[name="bedbath"], [name="source"]').forEach(b => { b.checked = true; });
+    form.querySelectorAll('[name="bedbath"], [name="source"], [name="safety"]').forEach(b => { b.checked = true; });
     apply();
   }));
   $('[data-options="source"]').replaceChildren(...[...new Set(rows.map(d => d.source).filter(Boolean))].sort().map(s => {
@@ -321,7 +332,7 @@ function initFilters(rows) {
 // Checklists save what the viewer CHANGED from the default (ticked or unticked), so an
 // option that appears later (a new source, a new bed/bath combo) starts at its default.
 const FILTER_KEY = "registry.filters.v3";   // v3: checklists store changes from the default
-const CHECKLISTS = ["bedbath", "source"];
+const CHECKLISTS = ["bedbath", "source", "safety"];
 function saveFilters() {
   const data = Object.fromEntries(new FormData(form));
   for (const name of CHECKLISTS) {
