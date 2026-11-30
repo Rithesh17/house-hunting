@@ -298,8 +298,8 @@ html:has(.detail[open]) { overflow: hidden; }
 .detail__label--info { position: relative; display: flex; align-items: center; gap: 6px; }  /* tooltip anchors here, inside the panel */
 .info { display: inline-flex; cursor: help; border-radius: 50%; }
 .info:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.info__icon { display: grid; place-items: center; width: 14px; height: 14px; border: 1px solid currentColor; border-radius: 50%;
-              font: italic 700 9px/1 var(--serif-text); letter-spacing: 0; text-transform: none; }
+.info__icon { display: block; width: 14px; height: 14px; background: currentColor;   /* icons/info.svg, tinted */
+              -webkit-mask: url("icons/info.svg") center / contain no-repeat; mask: url("icons/info.svg") center / contain no-repeat; }
 .info__tip { position: absolute; top: calc(100% + 6px); left: 0; z-index: 3; width: max-content; max-width: min(260px, 100%);
              padding: 7px 10px; background: var(--paper); border: 1px solid var(--rule); border-radius: 3px;
              color: var(--ink); font-size: .8rem; line-height: 1.4; letter-spacing: 0; text-transform: none;
