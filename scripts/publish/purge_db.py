@@ -7,7 +7,8 @@ POLICY (keep the DB to only what's worth seeing):
   DELETE a listing if ANY of:
     - rejected/removed: status in ('rejected','removed') (rooms/SROs/dead links), or
     - low trust       : legit_score < 40 (includes confirmed scams), or
-    - unsafe area      : area_tier == 'avoid' (computed from coords/area via geo.py)
+    - unsafe area      : geo.classify(...)['unsafe'] — legacy SF: area_tier == 'avoid';
+                         crime-model regions: ABSOLUTE avoid only (plain avoid stays, badged)
   KEEP: ok-area listings with trust >= 40 (incl. flagged-scam rows at trust >= 40,
   which we deliberately keep visible; and still-unvetted ok-area rows).
 
@@ -29,7 +30,7 @@ import geo  # noqa: E402
 TRUST_FLOOR = 40
 
 
-def _reason(row, tier) -> str | None:
+def _reason(row, unsafe) -> str | None:
     # 'closed' rows are finished leads we already emailed. They are the unit-level
     # resend guard's memory, so they are never purged by the trust/area rules.
     if row["status"] == "closed":
@@ -40,8 +41,8 @@ def _reason(row, tier) -> str | None:
     if ls is not None and ls < TRUST_FLOOR:
         lab = row["legit_label"] or "low-trust"
         return f"low trust ({lab} {ls} < {TRUST_FLOOR})"
-    if tier == "avoid":
-        return "unsafe area (avoid)"
+    if unsafe:
+        return "unsafe area (absolute avoid)"
     return None
 
 
@@ -56,8 +57,8 @@ def main() -> None:
     from collections import Counter
     by_reason = Counter(); by_source = Counter()
     for r in rows:
-        tier = geo.classify(r["lat"], r["lng"], r["area"], r["neighborhood"])["area_tier"]
-        reason = _reason(r, tier)
+        unsafe = geo.classify(r["lat"], r["lng"], r["area"], r["neighborhood"]).get("unsafe")
+        reason = _reason(r, unsafe)
         if reason:
             victims.append((r["id"], r["source"], reason))
             bucket = ("rejected/removed" if reason.startswith(("rejected", "removed"))

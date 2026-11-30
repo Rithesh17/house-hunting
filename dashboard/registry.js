@@ -4,7 +4,7 @@
 const SUPABASE_URL = window.REGISTRY_CONFIG.url;        // config.js (shared with search.js)
 const SUPABASE_ANON_KEY = window.REGISTRY_CONFIG.key;   // public anon key: SELECT only
 const COLUMNS = "id,url,source,price,bedrooms,bathrooms,image_urls,building_name,address,lat,lng,street,locality,short_address,region," +
-                "path_station,path_miles,walk_url,nearby,unit_tags,legit_score,fit_score,legit_label,area_tier," +
+                "path_station,path_miles,walk_url,nearby,unit_tags,legit_score,fit_score,legit_label,area_tier,area_note," +
                 "verdict_summary,recommendation,red_flags,trust_reason,match_reason,first_seen_at";
 const ORDER = { ok: 0, caution: 1, avoid: 2 };
 const SITE_NAMES = { zillow: "Zillow", zumper: "Zumper", craigslist: "Craigslist", apartments: "Apartments.com", streeteasy: "StreetEasy" };
@@ -22,6 +22,13 @@ const TAG_INFO = {
   "Garden / basement level": "The unit is fully or partly below street level.",
   "Walk-up": "No elevator, and the unit is on the 3rd floor or higher.",
   "Half bath": "One of the counted bathrooms is a half bath (toilet and sink, no shower).",
+};
+// Block safety (area_tier, scripts/lib/geo.py): the box beside the neighborhood name. Its
+// hover shows this meaning plus the listing's own area_note (the incident counts).
+const SAFETY = {
+  ok: { label: "Safe", text: "Among the calmest places in the search area, with little or no violent crime recently." },
+  caution: { label: "Caution", text: "Be a little alert: some violent crime nearby recently." },
+  avoid: { label: "Avoid", text: "Don't stay here: gunfire or frequent violent crime nearby recently." },
 };
 const slug = s => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const money = v => `$${Math.round(v).toLocaleString("en-US")}`;
@@ -62,6 +69,19 @@ function fillSlots(root, d) {
                  Object.assign(document.createElement("dd"), { className: "nearby__text", textContent: text }));
       return row;
     }));
+    else if (key === "area_tier") {   // Safe / Caution / Avoid box beside the neighborhood, hover = what it's based on
+      const s = SAFETY[v];
+      el.hidden = !s;
+      if (!s) continue;
+      el.className = `safety safety--${v}`;
+      const tip = Object.assign(document.createElement("span"), { className: "info__tip", id: "safety-tip" });
+      tip.setAttribute("role", "tooltip");
+      tip.append(Object.assign(document.createElement("strong"), { textContent: `${s.label}: ` }), s.text);
+      if (d.area_note) tip.append(document.createElement("br"), Object.assign(document.createElement("span"),
+        { className: "info__tip-note", textContent: d.area_note }));
+      el.setAttribute("aria-describedby", "safety-tip");
+      el.replaceChildren(s.label, tip);
+    }
     else if (key === "unit_tags") el.replaceChildren(...(v || []).map((t, i) => {   // what the unit lacks (labels only)
       const li = Object.assign(document.createElement("li"), { className: "unit-tags__tag", tabIndex: 0, textContent: t });
       const tip = TAG_INFO[t];
@@ -230,6 +250,7 @@ function apply() {
   const shown = others.filter(d => (d.price ?? 0) >= lo && (d.price ?? 0) <= hi);
   const ids = new Set(shown.map(d => d.id));
   if (list) list.querySelectorAll(".card").forEach(c => { c.hidden = !ids.has(c.dataset.id); });
+  syncGroupHeadings();
   map?.getSource("listings")?.setData(asFeatures(shown));
 
   // histogram: listings passing the other filters, bars inside [lo, hi] lit
@@ -348,6 +369,35 @@ function onSort(e) {
     return dir === "asc" ? x - y : y - x;
   });
   list.append(...cards);
+  groupHeadings(key === "added");
+}
+
+// "Recently added" sort: section headings by when the listing was first seen (local
+// calendar days): Today, Yesterday, In the last week (the 5 days before yesterday), Older.
+function addedGroup(ms) {
+  if (!ms) return "Older";
+  const day = t => new Date(t).setHours(0, 0, 0, 0);
+  const days = Math.round((day(Date.now()) - day(+ms)) / 864e5);   // round: DST days are 23/25 h
+  return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days <= 6 ? "In the last week" : "Older";
+}
+function groupHeadings(on) {
+  list.querySelectorAll(".listings__group").forEach(h => h.remove());
+  if (!on) return;
+  let last = null;
+  for (const card of list.querySelectorAll(".card")) {
+    const g = addedGroup(card.dataset.added);
+    if (g === last) continue;
+    card.before(Object.assign(document.createElement("h2"), { className: "listings__group", textContent: g }));
+    last = g;
+  }
+  syncGroupHeadings();
+}
+function syncGroupHeadings() {   // a heading hides when the filters leave its section empty
+  for (const h of list?.querySelectorAll(".listings__group") || []) {
+    let n = h.nextElementSibling, any = false;
+    for (; n && !n.classList.contains("listings__group"); n = n.nextElementSibling) if (!n.hidden) { any = true; break; }
+    h.hidden = !any;
+  }
 }
 
 function initList(rows) {

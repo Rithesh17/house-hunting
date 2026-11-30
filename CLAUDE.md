@@ -9,8 +9,11 @@ for the mechanical work and personally do the **vision vetting + fit ranking**.
 The search region is a **profile**: `regions/<slug>.yaml`, selected by
 `config.yaml` → `active_region` (or `$HH_REGION` for one run). **Active default:
 `jersey_city`** (set 2026-11-25; fresh start — both DBs cleared): Newport / Downtown JC,
-the Heights, Journal Square, Hoboken, Weehawken, Union City, West New York (Greenville +
-Bergen-Lafayette = avoid; JSQ/McGinley/West Side/Union City/WNY = caution). Current user
+the Heights, Journal Square, Hoboken, Weehawken, Union City, West New York. Safety is rated per
+BLOCK from JCPD incidents (user 2026-11-30; rules in `regions/jersey_city.yaml` crime_model): Safe =
+no gunfire within ¼ mi, ≤1 within ½ mi, ≤2 robberies/assaults within ¼ mi; Avoid = any gunfire within
+¼ mi or 40+ robberies/assaults (kept, badged); absolute avoid = 3+ gunfire or 80+ (purged); Caution
+= the rest; Hoboken/Weehawken Safe, Union City/WNY Caution as towns. Current user
 focus (2026-11-27): **whole 2BR/2BA only, ≤ $4,200** (≤ $5,000 only if exceptional),
 **≤ 0.8 mile (straight line) from a Manhattan-bound PATH station**, posted/updated **≤ 30 days** on every
 source; each listing's `area` = its nearest PATH station (display label only — the
@@ -301,7 +304,8 @@ This is the full cycle. Run it end to end:
    one). Non-CL scams (Zillow/Apartments) are out of scope — CL is the only flaggable
    source here.
 4b. `py scripts/publish/purge_db.py --execute` — DELETE rejected/removed + low-trust(<40) +
-   unsafe-area rows (blocklisted so they don't re-surface), keeping ok-area trust≥40.
+   unsafe-area rows (blocklisted so they don't re-surface). For the Jersey City profile
+   "unsafe" = ABSOLUTE avoid only (`geo.classify()["unsafe"]`); plain Avoid stays, badged.
    **The local DB mirrors the dashboard (user, 2026-11-27):** after each refresh's
    vetting, everything not on the dashboard is purged; Supabase is the managed set.
    The blocklist means purged ids are never re-pulled, re-detailed or re-vetted (this
@@ -354,7 +358,7 @@ deduped unit with identity + display essentials + remote `image_urls` + Claude's
 verdict (scores/summary/recommendation/red_flags) + an embedded `sources` list.
 The cloud carries ONLY listings worth seeing — `sync` skips `rejected` + `removed`
 (`SKIP_STATUS`), and `scripts/publish/purge_db.py` deletes rejected/removed, low-trust
-(`legit_score<40`), and unsafe-area (`avoid`) rows from the local DB entirely
+(`legit_score<40`), and unsafe-area (`geo.classify()["unsafe"]`) rows from the local DB entirely
 (blocklisting their ids so they don't re-surface). So the dashboard = ok-area,
 non-rejected units (flagged-scam rows at trust ≥ 40 are kept, badged, hidden from
 picks).
@@ -657,7 +661,7 @@ NOT a 1BR/1BA, so `is_1br1ba:false`, but it is still top-priority — give it a
 - `scripts/vet/apply_verdicts.py` — merge batch verdicts into the DB (rooms/etc rejected);
   also applies the verdict's `enrich` block (semantic detail entry — see OUTREACH.md).
 - `scripts/publish/purge_db.py` — DELETE listings we don't keep (`status` rejected/removed,
-  trust `legit_score<40`, OR unsafe `area_tier=='avoid'`) and add their ids to a
+  trust `legit_score<40`, OR unsafe area: legacy `area_tier=='avoid'`, JC absolute avoid) and add their ids to a
   **blocklist** so they're never re-pulled/re-vetted; keeps ok-area + trust≥40
   (incl. flagged-scam rows at trust≥40). Dry-run by default; `--execute` to delete,
   then `sync_supabase.py` drops them from the cloud. Run after vetting each refresh.

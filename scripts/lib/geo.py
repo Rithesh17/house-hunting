@@ -200,7 +200,7 @@ def neighborhood(lat, lng) -> dict | None:
     return None
 
 
-def local_score(lat, lng) -> float:
+def local_score(lat, lng) -> float:   # superseded by incident_counts (2026-11-30); kept for reference
     """Severity-weighted JCPD incidents (current year to date) around the coords: full
     weight within radius_mi, half weight out to outer_mi (see build_crime_model.py)."""
     m = _crime_model()
@@ -213,22 +213,79 @@ def local_score(lat, lng) -> float:
     return round(s, 2)
 
 
+GUNFIRE_W, VIOLENT_W = (3, 4, 5), (1, 2)   # weights in the model: shots fired / shooting hit /
+                                           # homicide; aggravated assault / robbery + rape
+
+
+def incident_counts(lat, lng) -> dict:
+    """JCPD incidents around the coords in the model period: gunfire (homicide, shooting
+    hit, shots fired) within near_mi and far_mi, violent (robbery, rape, aggravated
+    assault) within near_mi. The weights stored per point identify the type."""
+    m = _crime_model()
+    cfg = m["cfg"]
+    near, far = cfg.get("near_mi", 0.25) * 1.609344, cfg.get("far_mi", 0.5) * 1.609344
+    c = {"gunfire_near": 0, "gunfire_far": 0, "violent_near": 0}
+    for a, b, w in m["weighted_points"]:
+        if abs(a - lat) > 0.009 or abs(b - lng) > 0.012:
+            continue
+        d = haversine_km(lat, lng, a, b)
+        if w in GUNFIRE_W:
+            c["gunfire_near"] += d <= near
+            c["gunfire_far"] += d <= far
+        elif w in VIOLENT_W and d <= near:
+            c["violent_near"] += 1
+    return c
+
+
 def _crime_tier(lat, lng, m) -> dict:
+    """Safe ('ok') / caution / avoid from the incidents around the block (rules in the
+    profile's crime_model: safe / avoid / absolute). `unsafe` = absolute avoid: the only
+    tier that is purged; plain avoid stays on the dashboard with an Avoid box."""
+    cfg = m["cfg"]
     place = neighborhood(lat, lng)
     if not place:
         return {"area_tier": "ok", "area_name": common.cached_config()["region"].get("label"), "unsafe": False}
-    if place["town"] != "Jersey City":
-        rates = m["town_rates_2024"]
-        town = rates.get(place["town"], {}).get("violent_per_100k")
-        jc = rates["Jersey City"]["violent_per_100k"]
-        tier = "ok" if town is None or town <= jc else "caution"
-        return {"area_tier": tier, "area_name": place["area"], "unsafe": False}
-    n = local_score(lat, lng)
-    th = m["thresholds"]
-    tier = "avoid" if n >= th["avoid"] else "caution" if n >= th["caution"] else "ok"
-    if tier == "ok" and place["area"] in m.get("caution_floor_areas", []):
+    if place["town"] != "Jersey City":   # no block-level data: town rule from the profile
+        tier = (cfg.get("towns") or {}).get(place["town"], cfg.get("town_default", "caution"))
+        return {"area_tier": tier, "area_name": place["area"], "unsafe": False, "town_rule": True}
+    c = incident_counts(lat, lng)
+    ab, av, sf = cfg["absolute"], cfg["avoid"], cfg["safe"]
+    absolute = c["gunfire_near"] >= ab["gunfire_near_min"] or c["violent_near"] >= ab["violent_near_min"]
+    if absolute or c["gunfire_near"] >= av["gunfire_near_min"] or c["violent_near"] >= av["violent_near_min"]:
+        tier = "avoid"
+    elif (c["gunfire_near"] <= sf["gunfire_near_max"] and c["gunfire_far"] <= sf["gunfire_far_max"]
+          and c["violent_near"] <= sf["violent_near_max"]):
+        tier = "ok"
+    else:
+        tier = "caution"
+    floored = tier == "ok" and place["area"] in m.get("caution_floor_areas", [])
+    if floored:
         tier = "caution"   # high-crime official area: never better than caution
-    return {"area_tier": tier, "area_name": place["area"], "unsafe": tier == "avoid", "crime_score": n}
+    return {"area_tier": tier, "area_name": place["area"], "unsafe": absolute, "floored": floored, **c}
+
+
+def area_note(info: dict) -> str | None:
+    """One line for the detail view's safety box hover: what the rating is based on."""
+    m = _crime_model()
+    if not m or not info:
+        return None
+    yr = m["period"]["to"][:4]
+    if info.get("town_rule"):
+        r = (m.get("town_rates_2024") or {}).get(info.get("area_name"), {})
+        jc = (m.get("town_rates_2024") or {}).get("Jersey City", {})
+        if r.get("violent_per_100k") and jc.get("violent_per_100k"):
+            return (f"{info['area_name']} publishes no block-level data. Town-wide, its violent crime rate is "
+                    f"{r['violent_per_100k'] / jc['violent_per_100k']:.1f}x Jersey City's (FBI 2024).")
+        return f"{info.get('area_name')} publishes no block-level data; rated from the town as a whole."
+    if "gunfire_near" not in info:
+        return None
+    g, gf, v = info["gunfire_near"], info["gunfire_far"], info["violent_near"]
+    s = (f"Within a quarter mile in {yr} so far: {g} gunfire incident{'s' * (g != 1)} and {v} robber"
+         f"{'ies' if v != 1 else 'y'} or assault{'s' * (v != 1)}; {gf} gunfire incident{'s' * (gf != 1)} "
+         f"within half a mile (JCPD).")
+    if info.get("floored"):
+        s += f" {info['area_name']} as a whole has a high violent-crime rate, so it is rated Caution at best."
+    return s
 
 
 def nearest_midtown_path(lat, lng) -> tuple[str | None, float | None]:

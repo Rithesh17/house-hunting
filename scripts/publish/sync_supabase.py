@@ -154,13 +154,15 @@ def build_rows(conn) -> list[dict]:
         members.sort(key=lambda m: (m.get("fit_score") or -1,
                                     m.get("legit_score") or -1), reverse=True)
         primary = objs.get(gid, members[0])
-        # Flat area model: 'avoid' (unsafe) vs 'ok'. Classify from the listing's
+        # Area tier ('ok' = Safe / 'caution' / 'avoid'). Classify from the listing's
         # actual location — the geocoded/post neighbourhood name + coords.
         area = geo.classify(primary.get("lat"), primary.get("lng"),
                             primary.get("area"), primary.get("neighborhood"))
         row = {
             "id": primary["id"],
             "area_tier": area["area_tier"],
+            # what the Safe / Caution / Avoid box is based on (its hover text)
+            "area_note": geo.area_note(area),
             "source": primary.get("source"),
             "url": primary.get("url"),
             "title": primary.get("title"),

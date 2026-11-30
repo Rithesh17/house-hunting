@@ -25,18 +25,23 @@ def location_sentence(info, factor):
     cut = round((1 - factor) * 100)
     m = geo._crime_model()
     area = info.get("area_name") or "this area"
-    score = info.get("crime_score")
-    if score is None:   # outside Jersey City: town-level FBI rate
-        return f"Location: {area} reports more violent crime per resident than Jersey City (FBI 2024), so Match is cut {cut}%."
-    th = m["thresholds"]
+    yr = m["period"]["to"][:4]
+    if info.get("town_rule") or "gunfire_near" not in info:   # outside Jersey City: town rule
+        return f"Location: {area} has no block-level crime data and is rated Caution as a town, so Match is cut {cut}%."
+    g, gf, v = info["gunfire_near"], info["gunfire_far"], info["violent_near"]
     if tier == "avoid":
-        return (f"Location: the block's weighted crime score ({score:g}) is in the worst {100 - th['avoid_pctile']}% of the city's "
-                f"residential blocks (JCPD {m['period']['to'][:4]} data), so Match is cut {cut}%.")
-    if score >= th["caution"]:
-        return (f"Location: the block's weighted crime score ({score:g}) is above the city's "
-                f"median for residential blocks (JCPD {m['period']['to'][:4]} data), so Match is cut {cut}%.")
-    return (f"Location: it's in {area}, where violent crime per resident runs more than {m['floor_ratio']:g}x the city "
-            f"average, so Match is cut {cut}%.")
+        why = (f"{g} gunfire incident{'s' * (g != 1)} within a quarter mile" if g
+               else f"{v} robberies and assaults within a quarter mile")
+        return f"Location: Avoid block, {why} in {yr} (JCPD), so Match is cut {cut}%."
+    if info.get("floored"):
+        return (f"Location: it's in {area}, where violent crime per resident runs more than {m['floor_ratio']:g}x the city "
+                f"average, so it's rated Caution and Match is cut {cut}%.")
+    bits = []
+    if v:
+        bits.append(f"{v} robber{'ies' if v != 1 else 'y'} or assault{'s' * (v != 1)} within a quarter mile")
+    if gf:
+        bits.append(f"{gf} gunfire incident{'s' * (gf != 1)} within half a mile")
+    return f"Location: Caution block, {' and '.join(bits)} in {yr} (JCPD), so Match is cut {cut}%."
 
 
 def main():

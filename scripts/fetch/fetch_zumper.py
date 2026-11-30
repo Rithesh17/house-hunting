@@ -236,8 +236,8 @@ def _profile_prefilter(p: dict, prof: dict) -> str | None:
     lat, lng = p.get("lat"), p.get("lng")
     if not common.in_region_bounds(lat, lng):
         return "out of region"
-    if geo.classify(lat, lng, p.get("neighborhood_name") or "")["area_tier"] == "avoid":
-        return "avoid area"
+    if geo.classify(lat, lng, p.get("neighborhood_name") or "").get("unsafe"):
+        return "avoid area"   # absolute avoid only; plain avoid is kept and badged
     if geo.beyond_path_range(lat, lng):
         return "beyond PATH range"
     caps = prof.get("price_caps") or {}

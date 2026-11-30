@@ -13,6 +13,8 @@ import json
 import re
 from pathlib import Path
 
+import geo   # the same block rules the dashboard uses (scripts/lib/geo.py)
+
 ROOT = Path(__file__).resolve().parents[2]
 M = json.loads((ROOT / "regions" / "jersey_city_crime.json").read_text(encoding="utf-8"))
 OUT = ROOT / "dashboard" / "neighborhood" / "index.html"
@@ -29,24 +31,28 @@ JC_AREAS = {
         "transit": "Four PATH stations: Newport and Grove Street (trains to Midtown 33rd St and to World Trade Center), "
                    "Exchange Place (World Trade Center only), and Hoboken just north. Hudson-Bergen Light Rail runs "
                    "along the waterfront.",
-        "crime": "Violent crime per resident is below the city average. Property crime is above it, driven by "
-                 "theft and shoplifting around busy retail and transit hubs such as Newport Centre and Grove Street.",
+        "crime": "Violent crime per resident is below the city average, and Newport and the Hudson waterfront are the "
+                 "calmest blocks near a PATH station. But this year's shootings cluster around Hamilton Park, Harsimus "
+                 "and the blocks west of Grove Street, which puts them in Avoid. Property crime is above average, "
+                 "driven by theft around Newport Centre and Grove Street.",
     },
     "Heights": {
         "intro": "The Heights sits on the Palisades cliff in the north of the city, a largely residential area of "
                  "rowhouses and small multi-family homes around Riverview-Fisk Park, Pershing Field and the Reservoir.",
         "transit": "No PATH station inside the area; Journal Square and Hoboken PATH are a walk or short bus ride "
                    "away, and the 9th Street-Congress Street light rail station connects to Hoboken.",
-        "crime": "The lowest violent-crime rate of the six areas, at under half the city average, and the lowest "
-                 "property-crime rate too.",
+        "crime": "The lowest violent-crime rate of the six areas, at under half the city average, the lowest "
+                 "property-crime rate, and no gunfire inside the area this year. Blocks along its southern edge, toward "
+                 "Journal Square and the Route 139 cut, still see robberies and assaults and rate Caution.",
     },
     "Journal Square": {
         "intro": "The city's civic and transit centre around the Journal Square Transportation Center, with India "
                  "Square's shops on Newark Avenue and a wave of new residential towers.",
         "transit": "Journal Square PATH (trains to Midtown 33rd St and World Trade Center) and a major bus terminal.",
-        "crime": "The busiest commercial hub in the city. Most incidents are theft, but robbery and assault cluster "
-                 "around the transit centre and Kennedy Boulevard, so blocks right next to the square score Caution "
-                 "under the dashboard's rules. Side streets toward the Heights and St. Joseph's are calmer.",
+        "crime": "The busiest commercial hub in the city. Gunfire is rare here, but robbery and assault cluster so "
+                 "heavily around the transit centre and Kennedy Boulevard that the blocks around the square rate "
+                 "Avoid (40 or more within a quarter mile this year). Side streets toward the Heights and St. Joseph's "
+                 "are calmer and rate Caution.",
     },
     "West Side": {
         "intro": "A residential area west of Journal Square, including Marion, Lincoln Park and the West Side Avenue "
@@ -63,8 +69,7 @@ JC_AREAS = {
                    "light rail runs along its eastern edge.",
         "crime": "The highest violent-crime rate in the city, close to double the city average per resident, and the "
                  "most gunfire. It is concentrated in Jackson Hill and along Martin Luther King Drive, Ocean Avenue and "
-                 "lower Bergen Avenue. The new buildings near Liberty State Park sit on calmer blocks, but the dashboard "
-                 "never rates any part of this area better than Caution.",
+                 "lower Bergen Avenue. The new buildings near Liberty State Park sit on calmer blocks.",
     },
     "Greenville": {
         "intro": "The southernmost part of Jersey City, mostly residential, bordering Bayonne, with Port Liberte on the "
@@ -73,7 +78,7 @@ JC_AREAS = {
                    "West Side Avenue.",
         "crime": "Violent crime per resident is well above the city average (more than 1.25 times), with most of it "
                  "in South Greenville, State College and around Our Lady of Mercy. Port Liberte and Society Hill are "
-                 "quiet gated enclaves. The dashboard never rates any part of this area better than Caution.",
+                 "quiet gated enclaves.",
     },
 }
 TOWNS = {
@@ -99,16 +104,27 @@ for n in M["neighborhoods"]:
     subs[n["area"]].add(n["name"].replace("Palus Hook", "Paulus Hook").replace("Resorvior", "Reservoir"))
 period = M["period"]
 fbi = M["town_rates_2024"]
-th = M["thresholds"]
 FLOOR = set(M.get("caution_floor_areas", []))
-FACT = {"ok": 1.0, "caution": 0.7, "avoid": 0.35}
+RULES = geo._crime_model()["cfg"]
+FACT = RULES["match_factor"]
 nstats = M.get("neighborhood_stats", {})
-LABEL = {"ok": "OK", "caution": "Caution", "avoid": "Avoid"}
+LABEL = {"ok": "Safe", "caution": "Caution", "avoid": "Avoid"}
 
-
-def tier_of(score, area):
-    t = "avoid" if score >= th["avoid"] else "caution" if score >= th["caution"] else "ok"
-    return "caution" if t == "ok" and area in FLOOR else t
+# Every ~150 m inside Jersey City, rated with the dashboard's own block rules. Each point
+# carries its neighborhood's residents spread evenly over its points, so the shares below
+# read as "share of residents" (parks and rail yards with no residents count for nothing).
+GRID = []
+_pts = collections.defaultdict(list)
+for _i in range(int(40.690 * 700), int(40.770 * 700) + 1):
+    for _j in range(int(-74.120 * 560), int(-74.020 * 560) + 1):
+        _la, _lo = _i / 700, _j / 560
+        _p = geo.neighborhood(_la, _lo)
+        if _p and _p["town"] == "Jersey City":
+            _pts[_p["name"]].append((_p["area"], geo.classify(_la, _lo)))
+for _name, _lst in _pts.items():
+    _w = (nstats.get(_name, {}).get("pop") or 0) / len(_lst)
+    for _area, _info in _lst:
+        GRID.append({"name": _name, "area": _area, "w": _w, **_info})
 
 
 def chip(t):
@@ -116,16 +132,19 @@ def chip(t):
 
 
 def area_mix(area):
-    """Share of the area's residents (census-tract points, weighted by population) per tier."""
+    """Share of the area's residents on blocks of each rating (grid above)."""
     tot = {"ok": 0, "caution": 0, "avoid": 0}
-    for n in nstats.values():
-        if n["area"] != area or not n.get("tract_scores"):
-            continue
-        per = (n.get("pop") or 0) / len(n["tract_scores"])
-        for sc in n["tract_scores"]:
-            tot[tier_of(sc, area)] += per
+    for g in GRID:
+        if g["area"] == area:
+            tot[g["area_tier"]] += g["w"]
     total = sum(tot.values()) or 1
     return {k: round(v / total * 100) for k, v in tot.items()}
+
+
+def typical(name):
+    """Most common rating across a neighborhood's blocks."""
+    c = collections.Counter(g["area_tier"] for g in GRID if g["name"] == name)
+    return c.most_common(1)[0][0] if c else None
 
 
 def nb_table(area):
@@ -133,11 +152,11 @@ def nb_table(area):
     for name, n in sorted(nstats.items(), key=lambda x: -x[1]["score"]):
         if n["area"] != area:
             continue
-        ts = sorted(n.get("tract_scores") or [])
-        typical = chip(tier_of(ts[len(ts) // 2], area)) if ts else '<span class="note">few residents</span>'
+        t = typical(name) if (n.get("pop") or 0) >= 200 else None
+        typ = chip(t) if t else '<span class="note">few residents</span>'
         nm = name.replace("Palus Hook", "Paulus Hook").replace("Resorvior", "Reservoir")
         rows.append(f'<tr><td>{esc(nm)}</td><td class="num">{n["violent"]}</td><td class="num">{n["gun"]}</td>'
-                    f'<td class="num">{n["property"]}</td><td>{typical}</td></tr>')
+                    f'<td class="num">{n["property"]}</td><td>{typ}</td></tr>')
     return ('<div class="table-scroll"><table class="stat-table"><thead><tr><th>Neighborhood</th><th class="num">Violent</th>'
             '<th class="num">Gunfire</th><th class="num">Property</th><th>Typical rating</th></tr></thead><tbody>'
             + "".join(rows) + "</tbody></table></div>")
@@ -154,8 +173,8 @@ def area_section(name, d):
     mix = area_mix(name)
     gun = s.get("gun", 0)
     rob = s["types"].get("Robbery", 0)
-    floor = (" Because its violent rate per resident is more than 1.25 times the city's, no listing here is rated "
-             "better than Caution.") if name in FLOOR else ""
+    floor = (f" Because its violent rate per resident is more than {M['floor_ratio']:g} times the city's, no listing here is "
+             "rated better than Caution.") if name in FLOOR else ""
     return f"""
     <section class="hood" aria-labelledby="{slug(name)}">
       {heading(2, name, "hood__title")}
@@ -181,7 +200,7 @@ def area_section(name, d):
         {chip('caution')} {mix['caution']}%, {chip('avoid')} {mix['avoid']}%.{floor}</p>
       {nb_table(name)}
       <p class="note">Incidents inside each official neighborhood's boundary, {period['from'][:4]} so far. The typical rating is
-        that of the neighborhood's median census-tract point.</p>
+        the most common rating across the neighborhood's blocks.</p>
     </section>"""
 
 
@@ -225,7 +244,8 @@ def glance_row(name):
     s = stats[name]
     mix = area_mix(name)
     vr = s["violent"] / s["pop"] * 1000
-    overall = "avoid" if mix["avoid"] >= 25 else "caution" if mix["ok"] < 50 else "ok"
+    # overall: Avoid when 40%+ of residents live on Avoid blocks, Safe when most are Safe, else Caution
+    overall = "avoid" if mix["avoid"] >= 40 else "ok" if mix["ok"] >= 50 else "caution"
     return (f'<tr><td><a href="#{slug(name)}">{esc(name)}</a></td><td class="num">{vr:.1f}</td>'
             f'<td class="num">{vr / city_vr:.2f}&times;</td><td class="num">{s.get("gun", 0)}</td>'
             f'<td class="num">{mix["ok"]}%</td><td class="num">{mix["caution"]}%</td><td class="num">{mix["avoid"]}%</td>'
@@ -273,15 +293,15 @@ page = f"""<!doctype html>
     </section>
     <section class="hood" aria-labelledby="at-a-glance">
       {heading(2, "At a glance", "hood__title")}
-      <p>Areas ordered from lowest to highest violent crime per resident. The OK / Caution / Avoid columns show the share of
+      <p>Areas ordered from lowest to highest violent crime per resident. The Safe / Caution / Avoid columns show the share of
         residents living on blocks the dashboard gives each rating (see <a href="#in-the-dashboard">In the Dashboard</a>).</p>
       <div class="table-scroll"><table class="stat-table">
         <thead><tr><th>Area</th><th class="num">Violent / 1,000</th><th class="num">vs. city</th><th class="num">Gunfire</th>
-          <th class="num">OK</th><th class="num">Caution</th><th class="num">Avoid</th><th>Overall</th></tr></thead>
+          <th class="num">Safe</th><th class="num">Caution</th><th class="num">Avoid</th><th>Overall</th></tr></thead>
         <tbody>{glance}</tbody>
       </table></div>
       <p>Hoboken and Weehawken report far less violent crime per resident than Jersey City (FBI 2024: {fbi['Hoboken']['violent_per_100k']:.0f}
-        and {fbi['Weehawken']['violent_per_100k']:.0f} per 100,000, against {fbi['Jersey City']['violent_per_100k']:.0f}) and are rated OK throughout.</p>
+        and {fbi['Weehawken']['violent_per_100k']:.0f} per 100,000, against {fbi['Jersey City']['violent_per_100k']:.0f}) and publish no block-level data, so both are rated Safe as towns.</p>
       <p>Independent rankings agree on which areas are at the bottom. AreaVibes, NeighborhoodScout and HomeSnacks all place Greenville and
         Bergen-Lafayette as the city's highest-crime areas, with the West Side and the McGinley Square / Journal Square corridor next.
         Those sites estimate neighborhood figures from city-wide FBI totals, so the dashboard uses JCPD's own block-level incidents instead.</p>
@@ -301,8 +321,7 @@ page = f"""<!doctype html>
           can trail the department's press releases by a few weeks.</li>
         <li><strong>Busy places record more incidents.</strong> Shopping streets and transit hubs such as Newport Centre, Grove Street and
           Journal Square log many thefts and some assaults because of the crowds, not only because of the people who live there. The
-          dashboard weights violent crime far above theft for this reason, but blocks right next to a hub still score higher than
-          quiet side streets.</li>
+          dashboard ignores theft for this reason, but robberies and assaults around a hub still count against the blocks next to it.</li>
       </ul>
     </section>
 {''.join(area_section(n, d) for n, d in JC_AREAS.items())}
@@ -310,21 +329,24 @@ page = f"""<!doctype html>
     <section class="hood" aria-labelledby="in-the-dashboard">
       {heading(2, "In the Dashboard", "hood__title")}
       <p>Area averages hide a lot: one area can contain both calm and busy blocks. So each Jersey City listing is
-        scored on its own surroundings. Every {period['from'][:4]} incident around it counts by how serious it is:</p>
-      <div class="table-scroll"><table class="stat-table">
-        <thead><tr><th>Incident</th><th class="num">Weight</th></tr></thead>
-        <tbody>{''.join(f'<tr><td>{esc(k)}</td><td class="num">{v:g}</td></tr>' for k, v in M['weights'].items())}</tbody>
-      </table></div>
-      <p>Incidents within {M['radius_mi']} miles count fully and those out to {M['outer_mi']} miles count half. The total is compared with
-        the same score at every residential census-tract point in the city:</p>
+        rated on its own block, from the JCPD incidents around it in {period['from'][:4]} so far. Gunfire (homicides, shootings
+        and shots fired) weighs the most; robberies, rapes and aggravated assaults count too; theft does not. The bar follows how
+        San Francisco feels to live in, scaled to Jersey City's numbers: the Richmond would be Safe, the Mission Caution and the
+        Tenderloin Avoid.</p>
       <ul>
-        <li>{chip('ok')} Below the city median ({th['caution_pctile']}th percentile, a score under {th['caution']:g}): no change to Match.</li>
-        <li>{chip('caution')} {th['caution_pctile']}th to {th['avoid_pctile']}th percentile (a score of {th['caution']:g} to {th['avoid']:g}): Match &times; {FACT['caution']}, and the listing ranks below every OK one.</li>
-        <li>{chip('avoid')} {th['avoid_pctile']}th percentile and up (a score of {th['avoid']:g} or more): Match &times; {FACT['avoid']}, and the listing is taken off the dashboard.</li>
-        <li>A listing in {' or '.join(sorted(FLOOR))}, where violent crime per resident is more than {M['floor_ratio']:g} times the city average, is rated Caution at best.</li>
+        <li>{chip('ok')} No gunfire within {RULES['near_mi']} miles, at most {RULES['safe']['gunfire_far_max']} within {RULES['far_mi']} miles,
+          and at most {RULES['safe']['violent_near_max']} robberies or assaults within {RULES['near_mi']} miles. Match is unchanged.</li>
+        <li>{chip('caution')} Be a little alert: anything between Safe and Avoid. Match &times; {FACT['caution']}.</li>
+        <li>{chip('avoid')} Don't stay here: any gunfire within {RULES['near_mi']} miles, or {RULES['avoid']['violent_near_min']} or more
+          robberies and assaults within {RULES['near_mi']} miles. Match &times; {FACT['avoid']}, ranked below every other listing.
+          Blocks with {RULES['absolute']['gunfire_near_min']} or more gunfire incidents (or {RULES['absolute']['violent_near_min']} or more
+          robberies and assaults) within {RULES['near_mi']} miles are taken off the dashboard entirely.</li>
+        <li>A listing in {' or '.join(sorted(FLOOR))}, where violent crime per resident is more than {M['floor_ratio']:g} times the city
+          average, is rated Caution at best.</li>
       </ul>
-      <p>Listings in other towns use the town-wide FBI rate, and a town with a higher rate than Jersey City's is rated Caution. Hoboken and
-        Weehawken are both lower and are not discounted. Trust scores are never affected by location.</p>
+      <p>Other towns publish no block-level data, so they are rated as a whole: Hoboken and Weehawken Safe, Union City and West New
+        York Caution. Each listing's detail view shows its rating next to the neighborhood name, with the counts behind it.
+        Trust scores are never affected by location.</p>
     </section>
     <section class="hood" aria-labelledby="sources">
       {heading(2, "Sources", "hood__title")}

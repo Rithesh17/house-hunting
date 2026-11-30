@@ -125,6 +125,10 @@ button, input, select, output { font: inherit; color: inherit; }
 .listings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 24px; }
 @media (max-width: 760px) { .listings { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 460px) { .listings { grid-template-columns: 1fr; } }
+/* "Recently added" sort: Today / Yesterday / In the last week / Older — quiet grey labels */
+.listings__group { grid-column: 1 / -1; margin: 10px 0 -12px; padding-bottom: 6px; border-bottom: 1px solid var(--rule);
+                   color: var(--muted); font: 400 .78rem/1.2 var(--serif-text); letter-spacing: .14em; text-transform: uppercase; }
+.listings__group:first-child { margin-top: 0; }
 .listings__empty { grid-column: 1 / -1; margin: 0; color: var(--muted); }
 .listings:has(.card:not([hidden])) .listings__empty,
 .listings:not([data-loaded]) .listings__empty { display: none; }
@@ -305,6 +309,16 @@ html:has(.detail[open]) { overflow: hidden; }
              color: var(--ink); font-size: .8rem; line-height: 1.4; letter-spacing: 0; text-transform: none;
              box-shadow: 0 4px 14px rgb(0 0 0 / .45); visibility: hidden; opacity: 0; transition: opacity .12s; }
 .info:hover .info__tip, .info:focus-visible .info__tip { visibility: visible; opacity: 1; }
+/* Block safety box beside the neighborhood name: tinted, no border (gold borders mean clickable) */
+.detail__hood { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.safety { display: inline-block; padding: 1px 8px; border-radius: 3px; font-size: .78rem; line-height: 1.5; cursor: help; }
+.safety--ok { background: rgb(84 170 104 / .2); color: #a8dcb2; }
+.safety--caution { background: rgb(214 162 64 / .2); color: #ebc983; }
+.safety--avoid { background: rgb(206 82 70 / .24); color: #f2a79e; }
+.safety:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.safety .info__tip { max-width: min(300px, 100%); }
+.safety:hover .info__tip, .safety:focus-visible .info__tip { visibility: visible; opacity: 1; }
+.info__tip-note { display: inline-block; margin-top: 4px; color: var(--muted); }
 .nearby { margin: 0; display: flex; flex-direction: column; gap: 5px; font-size: .88rem; line-height: 1.45; }
 .nearby__row { display: grid; grid-template-columns: 6.6em 1fr; gap: 8px; }
 .nearby__label { color: var(--muted); }
@@ -591,10 +605,11 @@ html:has(.detail[open]) { overflow: hidden; }
 .srcfilter__menu { position-anchor: --source-toggle; }
 
 /* neighborhood article: safety-rating chips + scrollable tables ------------------- */
+/* same tinted, borderless look as the detail view's safety box (gold borders mean clickable) */
 .tier { display: inline-block; padding: 1px 7px; border-radius: 3px; font-size: .74rem; letter-spacing: .06em;
-        text-transform: uppercase; font-weight: 600; border: 1px solid currentColor; white-space: nowrap; }
-.tier--ok { color: #8fc58a; }
-.tier--caution { color: #e0b14f; }
-.tier--avoid { color: #e87a6c; }
+        text-transform: uppercase; font-weight: 600; white-space: nowrap; }
+.tier--ok { background: rgb(84 170 104 / .2); color: #a8dcb2; }
+.tier--caution { background: rgb(214 162 64 / .2); color: #ebc983; }
+.tier--avoid { background: rgb(206 82 70 / .24); color: #f2a79e; }
 .table-scroll { overflow-x: auto; margin: 0 0 1em; }
 .stat-table th.num { text-align: right; }

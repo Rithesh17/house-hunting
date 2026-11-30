@@ -15,17 +15,13 @@ Every input is an official public source:
   * FBI Crime Data Explorer, 2024 "Offenses Known to Law Enforcement" (Table 8) -
     town-level rates for the towns outside Jersey City (static table below).
 
-Model (strict, user 2026-11-29: "punish not-so-good neighbourhoods more"):
-  Inside Jersey City a listing gets a weighted SCORE from the incidents around it:
-  each incident counts by severity (WEIGHTS: gunfire and homicide far above an
-  assault; burglary a little, since break-ins matter to a resident), full weight
-  within RADIUS_MI and half weight out to OUTER_MI. That score is ranked against the
-  same score at every census-tract interior point in the city (a proxy for "where
-  people live"): below the 50th percentile is 'ok', 50th-80th is 'caution', 80th and
-  up is 'avoid'. On top of that, any official area whose violent rate per resident is
-  more than FLOOR_RATIO x the city average (Bergen-Lafayette, Greenville) is never
-  better than 'caution'. Outside Jersey City the town's FBI violent rate is compared
-  with Jersey City's.
+The tier rules themselves live in the profile (regions/jersey_city.yaml crime_model:
+safe / avoid / absolute, user 2026-11-30) and are applied by scripts/lib/geo.py from the
+incident points written here (each point's weight identifies its type: 5 homicide,
+4 shooting hit, 3 shots fired, 2 robbery / rape, 1 aggravated assault, 0.25 burglary).
+The percentile thresholds and reference scores below are no longer used for the tier.
+Any official area whose violent rate per resident is more than FLOOR_RATIO x the city
+average is never better than 'caution'.
 
 Usage:  py scripts/area/build_crime_model.py
 """
@@ -43,7 +39,7 @@ OUT = ROOT / "regions" / "jersey_city_crime.json"
 UA = {"User-Agent": "house-hunting-dashboard/1.0 (personal research)"}
 
 RADIUS_MI, OUTER_MI = 0.25, 0.5
-CAUTION_PCTILE, AVOID_PCTILE = 50, 80
+CAUTION_PCTILE, AVOID_PCTILE = 40, 75   # user 2026-11-30: stricter (was 50 / 80)
 FLOOR_RATIO = 1.25
 VIOLENT = {"Homicide", "Rape", "Robbery", "Aggravated Assault", "Shooting Hit", "Shots Fired"}
 WEIGHTS = {"Homicide": 5, "Shooting Hit": 4, "Shots Fired": 3, "Robbery": 2, "Rape": 2,
