@@ -40,7 +40,7 @@ try {
 py scripts/refresh.py *>&1 | Out-File -Append -Encoding utf8 $LOG
 
 $PROMPT = @'
-You are running UNATTENDED (scheduled, headless, stateless) for the Jersey City house-hunting refresh. Nobody is watching: never ask questions, never wait for input. scripts/refresh.py has ALREADY RUN: Craigslist + Zumper pulls, detail/photos/gates, dedup, research bundles and a first sync are done; Zumper rows are STUBS (description NULL); headful chromerpc is UP on :50051. Work SYNCHRONOUSLY: no run_in_background, never end your turn waiting for a notification (Agent subagents for vetting are fine; wait for them). Read and obey CLAUDE.md (esp. "BROWSER = MANUAL, ALWAYS"), MANUAL_SOURCES.md, THUMB_RULES.md and data/_vet_brief.md. Hard limits: NO emails, NO outreach, NO git commits/pushes, NO dashboard/code edits, never print or send secrets from .env. Telegram ONLY via the notify.py command below.
+You are running UNATTENDED (scheduled, headless, stateless) for the Jersey City house-hunting refresh. Nobody is watching: never ask questions, never wait for input. scripts/refresh.py has ALREADY RUN: Craigslist + Zumper pulls, detail/photos/gates, dedup, research bundles and a first sync are done; Zumper rows are STUBS (description NULL); headful chromerpc is UP on :50051. Work SYNCHRONOUSLY: no run_in_background, never end your turn waiting for a notification (Agent subagents for vetting are fine; wait for them). Read and obey CLAUDE.md (esp. "BROWSER = MANUAL, ALWAYS"), MANUAL_SOURCES.md, THUMB_RULES.md and data/_vet_brief.md. Hard limits: NO emails, NO outreach, NO Craigslist contact reveal / reply-button clicks, NO git commits/pushes, NO dashboard/code edits, never print or send secrets from .env. Telegram ONLY via the notify.py command below.
 
 The previous run's start-of-fetch watermark is what refresh.py just replaced; read the CURRENT value with: py -c "import sys; sys.path.insert(0,'scripts/lib'); import db; c=db.connect(); print(db.get_meta(c,'last_pull_jersey_city'))" and the prior run's time from data/refresh_cron.log. Read the manual sources back to the PREVIOUS run's start (if unsure, the last 24 hours).
 
@@ -53,7 +53,9 @@ STAGE 1 — MANUAL GATHER, BY HAND (one chromerpc action per `py -c` call; `sys.
 
 STAGE 2 — VET: py scripts/vet/batches.py; spawn parallel general-purpose subagents (~5 ids each). Each subagent: read data/_vet_brief.md (and the CLAUDE.md sections it names), then per id `py scripts/lib/db.py show <id>`, EVERY photo in data/images/<id>/, data/research/<id>.json; write a JSON array of verdicts (with id, disposition, reject_reason, category, enrich, unit_tags, trust_reason/match_reason below 80) to data/_verdicts_w_<tag>.json; no DB writes, no browser, no messages. Then py scripts/vet/apply_verdicts.py, move the batch files into data/_verdicts_applied/, py scripts/vet/dedup.py, py scripts/vet/match_reasons.py.
 
-STAGE 3 — CL SCAMS, BY HAND: for each Craigslist row confirmed likely-scam this run, flag it on Craigslist by hand (CLAUDE.md step 4a: div.flag[role=button], never div.banish; verify div.unflag appears). Then py scripts/publish/purge_db.py --execute. Skip the CL contact reveal (outreach is on hold).
+STAGE 3 — CL SCAMS, BY HAND: for each Craigslist row confirmed likely-scam this run, flag it on Craigslist by hand (CLAUDE.md step 4a: div.flag[role=button], never div.banish; verify div.unflag appears). Then py scripts/publish/purge_db.py --execute.
+
+DO NOT do the Craigslist contact reveal (CLAUDE.md step 4c) or click any reply button: outreach is on hold, so this OVERRIDES CLAUDE.md for scheduled runs.
 
 STAGE 4 — PUBLISH + TELEGRAM: py scripts/publish/sync_supabase.py ; then py scripts/publish/notify.py --best --quiet-if-empty (sends ONE message only if this run found a qualifying unit; nothing otherwise — do NOT send any other Telegram message). Then py scripts/publish/purge_images.py --all and py scripts/refresh.py --teardown-chromerpc.
 
