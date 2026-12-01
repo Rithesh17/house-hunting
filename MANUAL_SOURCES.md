@@ -1,10 +1,10 @@
-# Zillow + Apartments.com + Zumper detail — gather BY HAND (no scripts, ever)
+# Zillow + Apartments.com + StreetEasy + Zumper detail — gather BY HAND (no scripts, ever)
 
 > Read this with CLAUDE.md (**BROWSER = MANUAL, ALWAYS** + the vetting rubric) and
 > THUMB_RULES.md. **Every browser interaction with a listing site is manual.** Only the
 > Craigslist search-list pull and the Zumper **map-API** pull (`fetch_zumper.py
 > --region sf`, stubs only) are scripted (they hit plain HTTP endpoints, no browser).
-> Everything that touches a rendered page — **Zillow, Apartments.com, the Zumper
+> Everything that touches a rendered page — **Zillow, Apartments.com, StreetEasy, the Zumper
 > detail/body page, the Craigslist reply-contact reveal, and Craigslist Stage-3
 > flagging** — is driven BY HAND by the LLM, right after `refresh.py` finishes and
 > before/around vetting. Zumper's old inline `chromerpc_zumper_detail()` auto-driver
@@ -212,6 +212,49 @@ Your job: fill each stub's DETAIL by hand.
   Apartments' AI-advisor tooltip before interacting.
 - Both need a homepage **warm-up visit** first (sets the anti-bot cookie) before the
   search URL, especially Apartments (Akamai).
+
+## StreetEasy — BY HAND (added 2026-12-01, user)
+No usable API: StreetEasy (Zillow Group) has no public API, and its GraphQL backend
+(`api-v6.streeteasy.com`) answers a plain request with a PerimeterX 403 even from a home IP. The
+pages load fine in headful chromerpc, so it is gathered by hand like Zillow. Profile URLs:
+`manual_sources.streeteasy` in `regions/jersey_city.yaml`.
+- **Warm up** on `https://streeteasy.com/`, then open the newest-first searches (one page per call):
+  - `https://streeteasy.com/for-rent/jersey-city/price:-5000%7Cbeds%3E=2%7Cbaths%3E=2?sort_by=listed_desc`
+  - `https://streeteasy.com/for-rent/hoboken/price:-5000%7Cbeds%3E=2%7Cbaths%3E=2?sort_by=listed_desc`
+  - `https://streeteasy.com/for-rent/jersey-city/price:-2500%7Cbeds:1?sort_by=listed_desc` (and `/hoboken/`)
+  - paging: `&page=N`. `beds=1` is ignored; the exact-beds filter is `beds:1`.
+  - First visit shows a "Say hello to total monthly price" modal: click its "Got it" button by hand.
+- **Search page = all you need to gate.** `script[type="application/ld+json"]` holds one
+  `Apartment`/`SingleFamilyResidence`/`Accommodation` node per card (url, name, beds, full/partial
+  baths, street/city/zip, `geo` lat/lng, floorSize, photo keys `/fp/<hash>-...`); the price is only
+  on the card (`[data-testid="listing-card"]`: first `$N`, anchor href = listing URL). Join the two
+  by URL (strip the query). Featured/Sponsored cards repeat on every page and can be out of filter
+  (e.g. 2BR/1BA) — gate them like the rest.
+- **Gate locally before opening anything:** scope (2+bd needs 2+ba and <= $5,000; 1BR <= $2,500;
+  no studios), `geo.beyond_path_range`, `geo.classify()["unsafe"]`, skip what is already in the DB
+  (same address + unit + price as a Zillow/Apartments row; StreetEasy photo keys are Zillow
+  `photos.zillowstatic.com/fp/<hash>` keys, so a shared hash = the same listing), `db.is_blocked`.
+- **StreetEasy's neighborhood labels and map pins can be WRONG for NJ.** 25 Hudson Ct (Society
+  Hill, 2.6 mi from PATH) was labelled "Paulus Hook" with a pin by Exchange Place. Geocode the
+  street address yourself (`fetch_detail.geocode`) and, if it disagrees with the pin by > 0.3 mi,
+  look before trusting either. Run `scripts/fetch/locate.py <ids>` after inserting.
+- **Detail page (one per call):** the Next.js flight payload (`self.__next_f.push`) carries the
+  listing: `rentalId` (DB id = `se<rentalId>`), `daysOnMarket` + `onMarketAt` (recorded in the
+  description facts; **StreetEasy has NO 30-day limit** — user 2026-12-01: add every matching unit
+  however old, the user judges staleness; note "Newest" sort follows relists, so ages are mixed),
+  `availableAt`, `bedroomCount`/`fullBathroomCount`/`halfBathroomCount`/`livingAreaSize`,
+  `listedBy{name,phone}`, `sourceGroupLabel` (brokerage), `mlsNumber`, `monthsFree`,
+  `netEffectiveRent`, `amenities.list`, `media.photos[].key`. The description is a reference
+  (`"description":"$2f"`) to a text chunk `2f:T<hex byte length>,<text>` — slice by that length.
+  HotPads-feed listings ("Hotpads Rentals") cut the body at ~1,000 chars with "..." (not a flag).
+  Managed buildings (Liberty Harbor, Equity) may have 1 photo and no description (thin, not a flag).
+- **Photos:** `https://photos.zillowstatic.com/fp/<key>-se_extra_large_1500_800.jpg` downloads
+  fine by script (`fetch_detail.download_images`) and is the `image_urls` form.
+- **Insert:** `db.insert_stub` + `db.update_detail(source='streeteasy', lat, lng, address,
+  description + "[StreetEasy facts] ..." (agent/brokerage, days on market, months free, amenities),
+  bedrooms, bathrooms, sqft, image_urls, contact_name, phone, source_extra JSON)`; `conn.commit()`.
+- A listing at the same price for many months ("464 days on market") is often a stale or
+  lead-gen ad — keep it anyway (no age limit on StreetEasy) and say so in the verdict.
 
 ## chromerpc
 `refresh.py` launches a headful chromerpc on :50051 and (if no prebuilt binary) clones

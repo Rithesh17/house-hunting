@@ -9,7 +9,7 @@ const COLUMNS = "id,url,source,price,bedrooms,bathrooms,image_urls,building_name
 const ORDER = { ok: 0, caution: 1, avoid: 2 };
 const SITE_NAMES = { zillow: "Zillow", zumper: "Zumper", craigslist: "Craigslist", apartments: "Apartments.com", streeteasy: "StreetEasy" };
 const SITE_LOGOS = { zillow: "/icons/zillow.svg", zumper: "/icons/zumper.svg", craigslist: "/icons/craigslist.svg",
-                     apartments: "/icons/apartments-logo.png" };
+                     apartments: "/icons/apartments-logo.png", streeteasy: "/icons/streeteasy.svg" };
 // Unit tags (what a unit lacks; vocabulary = scripts/lib/db.py UNIT_TAGS): the hover text
 // for each tag, the same on every listing.
 const TAG_INFO = {

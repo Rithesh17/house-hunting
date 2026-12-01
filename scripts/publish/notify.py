@@ -135,16 +135,17 @@ def _chunk_blocks(header: str, blocks: list[str], footer: str,
 
 
 def good_area(row, bm: dict) -> str | None:
-    """'Safe' / 'Near Safe' when the unit's block counts as a good area for the best-listings
-    message (profile `best_message`), else None."""
+    """'Safe' / 'Near Safe' when the unit counts as a good area for the best-listings message
+    (profile `best_message`), else None.
+    Near Safe (user, 2026-12-01) = the UNIT IS CLOSE TO a Safe area (a Safe block within
+    near_safe_miles), e.g. Heights blocks by Hoboken, Downtown by Newport. It is about
+    proximity, NOT about the unit's own block being "almost Safe" (its counts don't matter).
+    Avoid blocks are still excluded."""
     a = geo.classify(row["lat"], row["lng"], row["area"], row["neighborhood"])
     if a["area_tier"] == "ok":
         return "Safe"
-    if a["area_tier"] != "caution" or a.get("gunfire_near") is None:
-        return None   # avoid, or a town rated as a whole (no block counts)
-    safe = (geo._crime_model() or {}).get("cfg", {}).get("safe", {})
-    if a["gunfire_near"] > 0 or a["gunfire_far"] > safe.get("gunfire_far_max", 1):
-        return None
+    if a["area_tier"] != "caution":
+        return None   # avoid
     return "Near Safe" if geo.near_safe(row["lat"], row["lng"], bm.get("near_safe_miles", 0.25)) else None
 
 
@@ -173,9 +174,10 @@ def send_best(conn, cfg: dict, dry_run: bool = False, quiet_if_empty: bool = Fal
             pool.append((r, tag))
     pool.sort(key=lambda x: (x[0]["price"] > cap, x[1] != "Safe", _rank_key(x[0])))
     under = [(r, t) for r, t in pool if r["price"] < cap]
-    over = [(r, t) for r, t in pool if r["price"] >= cap][:3]
-    if quiet_if_empty and not pool:   # scheduled runs: no message when the run found nothing
-        print("Best-of-run: nothing qualifying this run; no message (quiet).")
+    # User 2026-12-01: send ONLY when the run found a unit under the cap. No "nothing under
+    # $X" note and no over-cap fallback list (quiet_if_empty is kept for CLI compatibility).
+    if not under:
+        print(f"Best-of-run: nothing under ${cap:,} this run; no message.")
         return
 
     def block(r, tag):
@@ -184,21 +186,16 @@ def send_best(conn, cfg: dict, dry_run: bool = False, quiet_if_empty: bool = Fal
     header = (f"🏠 <b>Jersey City — best of this run</b>\n"
               f"2+ bed / 2+ bath under ${cap:,} in a Safe or near-Safe area")
     blocks = [block(r, t) for r, t in under]
-    if not under:
-        blocks.append(f"Nothing under ${cap:,} this run.")
-        if over:
-            blocks.append(f"<b>Above ${cap:,}, good area:</b>")
-            blocks += [block(r, t) for r, t in over]
     footer = f"🗺 Full ledger: {_h(DASHBOARD_URL)}"
     msgs = _chunk_blocks(header, blocks, footer)
     if dry_run:
         print("\n---\n".join(msgs))
         return
     if all(send_text(m) for m in msgs):
-        for r, _ in under + over:
+        for r, _ in under:
             db.mark_notified(conn, r["id"])
         conn.commit()
-        print(f"Sent best-of-run message: {len(under)} under ${cap:,}, {len(over) if not under else 0} above.")
+        print(f"Sent best-of-run message: {len(under)} under ${cap:,}.")
     else:
         print("Best-of-run send failed.", file=sys.stderr)
 

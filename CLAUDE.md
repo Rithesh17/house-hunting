@@ -42,7 +42,7 @@ safety tier ignores it). Earlier profiles: `menlo_park` (2026-11-06), `sf` (lega
 > paid APIs, store only what the dashboard needs, never opt into paid tiers). They
 > override convenience. NEVER EVER GO AGAINST THE THUMB RULES.
 >
-> **Read `MANUAL_SOURCES.md`** — **Zillow + Apartments.com are gathered BY HAND** by
+> **Read `MANUAL_SOURCES.md`** — **Zillow + Apartments.com + StreetEasy are gathered BY HAND** by
 > you (the LLM) driving headful chromerpc; there is no scraper and you must not write
 > one. Craigslist + Zumper are the only scripted sources.
 >
@@ -200,6 +200,12 @@ Craigslist,"* *"any new places today?"* — run the pipeline below end to end.
   show newly-added first (Zillow sort Newest; Apartments.com the "New (N)" map pill) and
   read back only to the last pull watermark, vet inline, then add keeps to the DB by
   hand (`source='zillow'`/`'apartments'`, real coords) so they join the same flow.
+- **StreetEasy** (added 2026-12-01, user) — **NOT scripted, gathered BY HAND** exactly like Zillow
+  (no public API; its GraphQL backend is PerimeterX-walled). Newest-first JC + Hoboken searches,
+  gate from the search page's JSON-LD, open only in-scope new units; `source='streeteasy'`,
+  id `se<rentalId>`. **No 30-day limit on StreetEasy** (user 2026-12-01: add every matching unit;
+  the user checks staleness). Its NJ neighborhood labels/pins can be wrong — geocode yourself. Recipe:
+  `MANUAL_SOURCES.md` "StreetEasy".
 All sources feed the SAME downstream (vetting, dedup, dashboard). `scripts/vet/dedup.py`
 merges the same unit ACROSS sources (by shared image id, address, OR rounded coords +
 price + room_type) into one tile; the dossier lists each source's link.
@@ -233,7 +239,7 @@ This is the full cycle. Run it end to end:
    still run.
 1b. **Manual gather — BY HAND via headful chromerpc, NO scripts** (see
    `MANUAL_SOURCES.md` + **BROWSER = MANUAL, ALWAYS**). Two things, same one-step-at-a-
-   time, screenshot-every-step discipline: (a) **Zillow + Apartments.com from scratch**
+   time, screenshot-every-step discipline: (a) **Zillow + Apartments.com + StreetEasy from scratch**
    — open both sites yourself for the active region, set the price cap, show newly-added
    first (Zillow: sort Newest; Apartments.com: click the "New (N)" map pill — its "Last
    Updated" sort is NOT newest-first), read back until you pass the prior run's
@@ -252,7 +258,7 @@ This is the full cycle. Run it end to end:
    `py scripts/refresh.py --teardown-chromerpc`.
    **Scheduled task `HouseHunting-Refresh` (installed 2026-12-01 by `scripts/ops/install_task.ps1`) runs this
    whole cycle unattended at every log-on and every 4 hours** via `scripts/ops/win_refresh.ps1`: `refresh.py`, then a
-   stateless headless `claude -p` does the by-hand Zillow/Apartments/Zumper gather, subagent vetting, CL flagging,
+   stateless headless `claude -p` does the by-hand Zillow/Apartments/StreetEasy/Zumper gather, subagent vetting, CL flagging,
    purge, sync and `notify.py --best --quiet-if-empty` (a Telegram message only when the run found a qualifying
    unit; no emails). Runs only while logged on (headful Chrome needs a desktop); skips if a run is going or one
    started <90 min ago. Log: `data/refresh_cron.log`. Remove with `install_task.ps1 -Remove`. See THUMB_RULES.md. The hydrate
@@ -339,11 +345,12 @@ This is the full cycle. Run it end to end:
    rows drop). `refresh.py` already runs this once at the end; run it again here.
 6. **Telegram — after EVERY run (user, 2026-12-01): `py scripts/publish/notify.py --best`.** One
    message with this run's new whole units (first seen since the run's `last_pull_<region>`
-   watermark) that are **2+ bed / 2+ bath, under $3,800, in a good area** — Safe, or Caution with no
-   gunfire within ¼ mi (≤1 within ½ mi) and a Safe block within 0.25 mi (Heights edge by Hoboken,
-   Downtown by Newport), and **on the coastline side** — nearest Midtown PATH is Hoboken, Newport or
-   Grove Street (user 2026-12-01: deeper Journal Square isn't appealing). If none is under $3,800 the message says "Nothing under $3,800 this run"
-   and lists up to 3 good-area ones above it. Criteria: profile `best_message`
+   watermark) that are **2+ bed / 2+ bath, under $3,800, in a good area** — Safe, or **Near Safe =
+   the unit is CLOSE TO a Safe area** (a Safe block within 0.25 mi; Heights edge by Hoboken, Downtown
+   by Newport). User 2026-12-01: proximity, NOT "its own block is almost Safe" — the unit's own block
+   counts don't matter, only Avoid blocks are excluded), and **on the coastline side** — nearest Midtown PATH is Hoboken, Newport or
+   Grove Street (user 2026-12-01: deeper Journal Square isn't appealing). **If none is under $3,800, NO message is
+   sent** (user 2026-12-01 — no "nothing under" notes, no over-cap list). Criteria: profile `best_message`
    (`regions/jersey_city.yaml`); `--dry-run` previews. This replaces the `--new` digest below for
    the Jersey City profile.
    (Legacy) **ONE digest of the qualifying NEW picks from this fetch.**
@@ -660,7 +667,7 @@ NOT a 1BR/1BA, so `is_1br1ba:false`, but it is still top-priority — give it a
 ## Scripts
 - `scripts/fetch/fetch_listings.py` — multi-pass discovery → DB stubs.
 - `scripts/fetch/fetch_detail.py` — parse post + download photos (+ phone/email/DRE#).
-- **Zillow + Apartments.com have NO script** — gathered BY HAND via chromerpc; see
+- **Zillow + Apartments.com + StreetEasy have NO script** — gathered BY HAND via chromerpc; see
   `MANUAL_SOURCES.md`. (The old `fetch_zillow_cr.py`, `fetch_apartments_cr.py`, and the
   retired Apify `fetch_zillow.py` were deleted — do not recreate them.)
 - `scripts/vet/research.py` — Stage-2: assemble `data/research/<id>.json` (DRE + owner

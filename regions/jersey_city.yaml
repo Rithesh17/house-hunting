@@ -173,9 +173,11 @@ zumper:
 # inventory not always on Zillow); HotPads + Trulia are Zillow Group mirrors (skip —
 # same inventory as Zillow); Facebook groups/Marketplace need a login (not gathered).
 manual_sources:
-  streeteasy:
-    - https://streeteasy.com/for-rent/jersey-city
-    - https://streeteasy.com/for-rent/hoboken
+  streeteasy:   # gathered by hand since 2026-12-01 (recipe: MANUAL_SOURCES.md "StreetEasy")
+    - https://streeteasy.com/for-rent/jersey-city/price:-5000%7Cbeds%3E=2%7Cbaths%3E=2?sort_by=listed_desc
+    - https://streeteasy.com/for-rent/hoboken/price:-5000%7Cbeds%3E=2%7Cbaths%3E=2?sort_by=listed_desc
+    - https://streeteasy.com/for-rent/jersey-city/price:-2500%7Cbeds:1?sort_by=listed_desc
+    - https://streeteasy.com/for-rent/hoboken/price:-2500%7Cbeds:1?sort_by=listed_desc
   zillow:
     - https://www.zillow.com/jersey-city-nj/rentals/
     - https://www.zillow.com/hoboken-nj/rentals/
