@@ -1,57 +1,72 @@
-# Full house-hunting refresh + outreach via HEADLESS Claude Code — Windows Task
-# Scheduler, EVERY 6 HOURS. Register it in Task Scheduler to run the cycle unattended.
+# Unattended house-hunting refresh (Jersey City profile) — Windows Task Scheduler.
+# Registered by scripts/ops/install_task.ps1: runs at every LOG-ON (machine turned on) and every
+# 4 HOURS while the session stays up (user, 2026-12-01). Nothing here needs the user.
 #
-# Runs the deterministic FETCH (scripts/refresh.py — incremental from last_pull, so
-# a 6-hourly run only pulls what's NEW since the previous run), then hands the LLM +
-# by-hand-browser judgment stages to a headless `claude` invocation. Per the project's
-# "BROWSER = MANUAL, ALWAYS" rule, ALL browser interaction (Zillow / Apartments /
-# Zumper detail / CL contact reveal / CL scam flagging) is driven BY HAND by that
-# agent, one chromerpc action at a time — there is no scraper/batch loop.
+# 1) scripts/refresh.py — deterministic, incremental fetch (Craigslist + Zumper pins, detail,
+#    gates, dedup, research bundles, sync); launches HEADFUL chromerpc on :50051 and leaves it up.
+# 2) A fresh, stateless headless `claude -p` session for the judgment + by-hand-browser stages:
+#    Zillow + Apartments.com gather and Zumper detail (BROWSER = MANUAL, ALWAYS: one chromerpc
+#    action at a time, screenshots, no scraper scripts), subagent vetting, CL scam flagging, purge,
+#    sync, and the ONE best-of-run Telegram message (notify.py --best --quiet-if-empty: sent only
+#    when the run found a qualifying unit). NO emails (outreach is on hold).
 #
-# MUST run in an INTERACTIVE (logged-on) session: the bot-walled sites need HEADFUL
-# chromerpc, which needs a desktop. The scheduled task is registered with
-# "run only when user is logged on". If the machine is locked/off at fire time, that
-# run is skipped and the next 6-hourly run picks up the backlog (pipeline is
-# incremental + idempotent).
-#
-# Auto-send is SF-only + Craigslist 1BR/1BA only, gated by OUTREACH_AUTOSEND=1 in
-# .env and enforced in send_email.py --auto (Berkeley / studios / 2+bed / Zillow /
-# Zumper / Apartments are NEVER auto-emailed — surfaced on the dashboard only).
+# MUST run in an interactive (logged-on) session: the bot-walled sites need a desktop for headful
+# Chrome. The pipeline is incremental + idempotent, so a skipped run is caught up by the next one.
 
 $ErrorActionPreference = 'Continue'
 $PROJECT = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # repo root, wherever it's cloned
 $LOG     = Join-Path $PROJECT 'data\refresh_cron.log'
-$env:PATH = "$env:APPDATA\npm;$env:PATH"   # claude shim lives here; py launcher is global
+$STAMP   = Join-Path $PROJECT 'data\refresh_cron.last'
+$LOCK    = Join-Path $PROJECT 'data\refresh_cron.lock'
+$env:PATH = "$env:USERPROFILE\.local\bin;$env:APPDATA\npm;$env:PATH"   # claude CLI; py launcher is global
+$env:PYTHONIOENCODING = 'utf-8'
 Set-Location $PROJECT
 function ts { (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') }
-"$(ts)  ===== 6-hourly refresh START =====" | Out-File -Append -Encoding utf8 $LOG
 
-# 1) Deterministic fetch (auto-launches headful chromerpc on :50051, leaves it up).
+# Skip when another run is going, or one started under 90 minutes ago (e.g. a log-on right after
+# a scheduled run). A lock older than 4 hours is stale (crashed run) and is ignored.
+if ((Test-Path $LOCK) -and ((Get-Date) - (Get-Item $LOCK).LastWriteTime).TotalHours -lt 4) {
+    "$(ts)  skip: another run holds the lock" | Out-File -Append -Encoding utf8 $LOG; exit 0
+}
+if ((Test-Path $STAMP) -and ((Get-Date) - (Get-Item $STAMP).LastWriteTime).TotalMinutes -lt 90) {
+    "$(ts)  skip: last run started under 90 min ago" | Out-File -Append -Encoding utf8 $LOG; exit 0
+}
+Set-Content -Path $LOCK -Value $PID
+Set-Content -Path $STAMP -Value (ts)
+
+try {
+"$(ts)  ===== scheduled refresh START =====" | Out-File -Append -Encoding utf8 $LOG
 "$(ts)  running scripts/refresh.py ..." | Out-File -Append -Encoding utf8 $LOG
-py scripts/refresh.py *>> $LOG
+py scripts/refresh.py *>&1 | Out-File -Append -Encoding utf8 $LOG
 
-# 2) LLM + by-hand-browser stages via headless Claude Code.
 $PROMPT = @'
-You are running UNATTENDED (headless) for a 6-hourly house-hunting refresh. scripts/refresh.py has ALREADY RUN in the wrapper: Craigslist + Zumper map-API pulls are done (Zumper rows are STUBS with description=None), detail/photos/objective-gates/dedup/research-bundles are done, an initial sync happened, and headful chromerpc is UP on :50051. Do the LLM + BY-HAND-BROWSER stages, SYNCHRONOUSLY: do NOT run anything in the background, do NOT use run_in_background, and NEVER defer with "I'll resume when notified" — if you end your turn early the rest never runs (spawning Agent subagents for VETTING is fine — you wait for them inline). Obey CLAUDE.md, especially "BROWSER = MANUAL, ALWAYS" (EVERY browser interaction is by hand, ONE chromerpc action at a time, screenshot every step and on any blocker, NO scripts/loops, NO DOM/JS interaction — DOM read-only to locate/extract), plus MANUAL_SOURCES.md, OUTREACH.md, THUMB_RULES.md. Do NOT end your turn until the ONE final Telegram digest is sent, images purged, and chromerpc torn down. In order:
+You are running UNATTENDED (scheduled, headless, stateless) for the Jersey City house-hunting refresh. Nobody is watching: never ask questions, never wait for input. scripts/refresh.py has ALREADY RUN: Craigslist + Zumper pulls, detail/photos/gates, dedup, research bundles and a first sync are done; Zumper rows are STUBS (description NULL); headful chromerpc is UP on :50051. Work SYNCHRONOUSLY: no run_in_background, never end your turn waiting for a notification (Agent subagents for vetting are fine; wait for them). Read and obey CLAUDE.md (esp. "BROWSER = MANUAL, ALWAYS"), MANUAL_SOURCES.md, THUMB_RULES.md and data/_vet_brief.md. Hard limits: NO emails, NO outreach, NO git commits/pushes, NO dashboard/code edits, never print or send secrets from .env. Telegram ONLY via the notify.py command below.
 
-STAGE 0 (replies): py scripts/outreach/read_replies.py. Match each item in 'replies' to a 'contacted_listings' entry and judge: GOOD = available and agrees to an in-person viewing -> py scripts/lib/db.py set-status <id> interested; BAD = wants money/deposit/fee before a viewing, "can't show in person", or pushes off-platform -> leave it, flag in the digest. One-line verdict per reply for the digest.
+The previous run's start-of-fetch watermark is what refresh.py just replaced; read the CURRENT value with: py -c "import sys; sys.path.insert(0,'scripts/lib'); import db; c=db.connect(); print(db.get_meta(c,'last_pull_jersey_city'))" and the prior run's time from data/refresh_cron.log. Read the manual sources back to the PREVIOUS run's start (if unsure, the last 24 hours).
 
-STAGE 1 — MANUAL GATHER (BY HAND, BROWSER = MANUAL, ALWAYS). Read only what is NEW since the last run: sort newest-first and STOP once you pass the previous run's time (~6h ago). 1a) Zillow (SF + Berkeley) and Apartments.com (SF + Berkeley): open each site yourself, set price cap $2000, sort newest, walk the results, open each recent post slowly (screenshot + DOM-read), vet inline with the rubric, and insert keeps to the DB by hand (source='zillow'/'apartments', real coords). 1b) Zumper detail: for EVERY new source='zumper' row with description IS NULL, drive chromerpc by hand to its detail page, scroll-load the ABOUT body + posted age + contact, and db.update_detail it — the body is required for the SHARED-ROOM GATE. Use the fetch_cl_contacts primitives (import fetch_cl_contacts as F). If chromerpc's Chrome crashes (it can under load), relaunch it (py scripts/refresh.py auto-relaunches, or ensure_chromerpc) and continue.
+STAGE 1 — MANUAL GATHER, BY HAND (one chromerpc action per `py -c` call; `sys.path.insert(0,'scripts/fetch'); import _paths; import fetch_cl_contacts as F`; F.navigate / F.scroll / F.human_click / F.type_text / F.screenshot (then Read the image) / F._qs F._qsa F._outer F._center for READ-ONLY DOM; NEVER page JS, NEVER DOM clicks, NEVER a saved scraper script or a loop over listings). Scope (profile regions/jersey_city.yaml): whole 1BR <= $2,500, 2BR or 3BR with 2+ baths <= $5,000, within 0.8 mi of a Midtown PATH (geo.beyond_path_range), posted <= 30 days, skip ids already in the DB or blocklist (db.listing_exists / db.is_blocked).
+ 1a) Zillow: search URL https://www.zillow.com/homes/for_rent/?searchQueryState=<json> with mapBounds {west:-74.083,east:-74.009,south:40.704,north:40.750}, filterState {fr:true, fsba/fsbo/nc/cmsn/auc/fore:false, sort:"days", mp:{max:5000}}, isListVisible/isMapVisible true, pagination currentPage N. Read results from script#__NEXT_DATA__ (props.pageProps.searchPageState.cat1.searchResults.listResults; hdpData.homeInfo.daysOnZillow). Page until cards are older than the previous run. Open each in-scope new card (one per call): its __NEXT_DATA__ componentProps.gdpClientCache -> property (description, photos, beds, baths, lat/lng, rentZestimate, priceHistory, resoFacts laundry/levels/basement -> append as "[Zillow facts] ..." to the description), or for building pages initialReduxState.gdp.building (units, floorPlans). Drop ghost listings (off market / removed / rented). Insert keeps: db.insert_stub then db.update_detail(source='zillow', lat, lng, address, description, image_urls JSON, source_extra JSON), download photos with fetch_detail.download_images(common.session(cfg), pid, urls), id = 'zl'+zpid; conn.commit().
+ 1b) Apartments.com: warm up on https://www.apartments.com/ then open https://www.apartments.com/jersey-city-nj/1-to-3-bedrooms-under-5000/ and click the "New (N)" map pill (button.map-pill-new) by hand; read every page of that New set (article.placard: data-listingid, a.property-link href, data-listing-share-lines = [.., .., street, city, .., beds, baths, price]); then the same for hoboken-nj. Geocode in-scope new ones (fetch_detail.geocode), open each in-scope property page by hand, read the rentals JSON + descriptionSection + amenities ("[Apartments.com amenities] ..."), screenshot the gallery (the CDN refuses scripted photo downloads: save the gallery screenshots into data/images/<id>/), insert as source='apartments', id='ap'+listingid, photo URLs size code /112/.
+ 1c) Zumper detail: for every source='zumper' row with description IS NULL, navigate by hand to its URL, wait out the "Client Challenge", scroll-load, screenshot, read the ABOUT body / posted age / contact / amenities with fetch_zumper's extract_description, _about_from_text, _age_to_iso, _contact_from_text, and db.update_detail it (building pages without an ABOUT body: store the page text). conn.commit().
+ Then: py scripts/fetch/locate.py ; py scripts/vet/dedup.py ; py scripts/vet/research.py --all-new
+ If a site walls you (captcha/blank), screenshot, try once more slowly, otherwise skip that site this run and say so in the final summary. If chromerpc dies: cd scripts && py -c "import refresh; refresh.ensure_chromerpc()".
 
-STAGE 2 (vet + enrich): (a) if refresh.py flagged market buckets, do ONE WebSearch per (area,room_type) + py scripts/vet/market_comps.py set ..., then py scripts/vet/research.py --all-new. (b) Vet EVERY status='new' listing that has detail_fetched_at + photos, with parallel general-purpose subagents — batch ids (~5-6 each; use py scripts/vet/batches.py), each subagent reads py scripts/lib/db.py show <id>, EVERY photo in data/images/<id>/, and data/research/<id>.json under the two-stage rubric (SHARED-ROOM GATE first!), writing a verdict with an 'enrich' block (address from body, MONTHLY price, correct room_type/bed-bath, clean title) to data/_verdicts_*.json. (c) py scripts/vet/apply_verdicts.py; delete the batch files; py scripts/vet/dedup.py.
+STAGE 2 — VET: py scripts/vet/batches.py; spawn parallel general-purpose subagents (~5 ids each). Each subagent: read data/_vet_brief.md (and the CLAUDE.md sections it names), then per id `py scripts/lib/db.py show <id>`, EVERY photo in data/images/<id>/, data/research/<id>.json; write a JSON array of verdicts (with id, disposition, reject_reason, category, enrich, unit_tags, trust_reason/match_reason below 80) to data/_verdicts_w_<tag>.json; no DB writes, no browser, no messages. Then py scripts/vet/apply_verdicts.py, move the batch files into data/_verdicts_applied/, py scripts/vet/dedup.py, py scripts/vet/match_reasons.py.
 
-STAGE 3 (flag CL scams, BY HAND): for every Craigslist row confirmed likely-scam this run (or a scam-tell reject), drive chromerpc by hand to click its flag link (CLAUDE.md step 4a) BEFORE purging. Then py scripts/publish/purge_db.py --execute.
+STAGE 3 — CL SCAMS, BY HAND: for each Craigslist row confirmed likely-scam this run, flag it on Craigslist by hand (CLAUDE.md step 4a: div.flag[role=button], never div.banish; verify div.unflag appears). Then py scripts/publish/purge_db.py --execute. Skip the CL contact reveal (outreach is on hold).
 
-STAGE 4 (CL contact reveal, BY HAND, ALL kept CL): reveal the reply relay (+ phone, + any in-body reveal) for EVERY surviving vetted Craigslist row so the dashboard carries contact for all of them. NO batch script. import fetch_cl_contacts as F; per listing: navigate(url) -> sleep -> warmup() -> screenshot -> _center(_qs('button.reply-button')) -> human_click -> sleep -> screenshot -> _read_reply_panel(out) (and reveal_in_body(out) if body-gated), then db.update_detail(conn, pid, dict(reply_email=..., phone=..., contact_name=...)). ONE pass per listing, spaced out, PRIORITISE SF; if CL throttles (F._reply_uninit() true / no reply token) STOP and let the rest retry next run. Then py scripts/publish/sync_supabase.py.
+STAGE 4 — PUBLISH + TELEGRAM: py scripts/publish/sync_supabase.py ; then py scripts/publish/notify.py --best --quiet-if-empty (sends ONE message only if this run found a qualifying unit; nothing otherwise — do NOT send any other Telegram message). Then py scripts/publish/purge_images.py --all and py scripts/refresh.py --teardown-chromerpc.
 
-STAGE 5 (email — SF ONLY, Craigslist 1BR/1BA ONLY): for each NEW qualifying CL pick this run (non-scam, area ok, fit>=80, legit>=70, room_type=='1br', AND located IN SAN FRANCISCO — NOT Berkeley, NOT Daly City): read sensitive/email_body.json, hand-author a plain human email per its style_rules (subject "Interested in this: <address>"), send with py scripts/outreach/send_email.py --auto --listing <id> --subject "..." --body-file <tmpfile>. --auto sends only if OUTREACH_AUTOSEND=1 AND room_type=='1br', and refuses any already-contacted unit (dedup cluster / address / phone). STUDIOS, 2+BED, and every Berkeley / Zillow / Zumper / Apartments row are NEVER auto-emailed — surface only. Cap 2 sends per run. Scams never emailed. py scripts/publish/sync_supabase.py after.
-
-FINAL — exactly ONE combined Telegram digest: py scripts/publish/notify.py --list-new gives qualifying new picks as JSON. Compose ONE short message with up to three sections — new picks (name, $price/type, area, trust, fit, #id link), emails (sent or ready this run), replies (Stage-0 verdicts) — skip any empty section, end with the dashboard link. Send once: py scripts/publish/notify.py --message "<text>". If all sections empty, send nothing. After it sends, py scripts/publish/notify.py --mark-notified <ids...> for the picks you included. Then py scripts/publish/purge_images.py --all and py scripts/refresh.py --teardown-chromerpc. End with a short summary of standouts.
+End with a short plain-text summary: counts per source, kept/rejected, what was sent, anything skipped and why.
 '@
 
 "$(ts)  invoking headless claude ..." | Out-File -Append -Encoding utf8 $LOG
-& claude --dangerously-skip-permissions -p $PROMPT *>> $LOG
-
-# Safety net: make sure chromerpc is down even if the agent didn't tear it down.
-py scripts/refresh.py --teardown-chromerpc *>> $LOG 2>&1
-"$(ts)  ===== refresh END =====`n" | Out-File -Append -Encoding utf8 $LOG
+& claude --dangerously-skip-permissions -p $PROMPT *>&1 | Out-File -Append -Encoding utf8 $LOG
+"$(ts)  claude exited ($LASTEXITCODE)" | Out-File -Append -Encoding utf8 $LOG
+}
+finally {
+    # Safety net: chromerpc down even if the agent didn't tear it down; release the lock.
+    py scripts/refresh.py --teardown-chromerpc *>&1 | Out-File -Append -Encoding utf8 $LOG
+    Remove-Item -Force $LOCK -ErrorAction SilentlyContinue
+    "$(ts)  ===== scheduled refresh END =====`n" | Out-File -Append -Encoding utf8 $LOG
+}

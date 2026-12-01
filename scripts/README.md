@@ -24,7 +24,7 @@ import each other flat (`import db`, `import common`).
 | `publish/` | Cloud read-model (`sync_supabase`, `hydrate_from_supabase`), cleanup (`purge_db`, `purge_images`), Telegram digest (`notify`). |
 | `outreach/` | Email (`send_email`, `read_replies`). Never run automatically. |
 | `area/` | Official crime model (`build_crime_model`), the `/neighborhood/` article (`build_neighborhood_page`) and the OSM amenities file for the Nearby section (`build_pois`). |
-| `ops/` | `win_refresh.ps1`, an optional Windows Task Scheduler wrapper. |
+| `ops/` | `win_refresh.ps1` (the unattended refresh: fetch + headless Claude) and `install_task.ps1` (registers it in Task Scheduler: at log-on + every 4 h; `-Remove` to uninstall). |
 
 ## A refresh, in order
 1. `py scripts/refresh.py`: hydrate from Supabase, pull Craigslist + Zumper pins,

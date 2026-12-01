@@ -250,9 +250,12 @@ This is the full cycle. Run it end to end:
    removed (it repeatedly HUNG and truncated coverage). NEVER write a scraper or spawn a
    subagent for either — it's a tiny daily list. When ALL stages are done,
    `py scripts/refresh.py --teardown-chromerpc`.
-   **A scheduled run (`scripts/ops/win_refresh.ps1`, Windows Task Scheduler) can run this cycle (currently not installed — user triggers manually).** Cron runs use
-   `notify.py --new --quiet-if-empty` so only real new picks
-   ping Telegram (no repeated "nothing new" notes). See THUMB_RULES.md. The hydrate
+   **Scheduled task `HouseHunting-Refresh` (installed 2026-12-01 by `scripts/ops/install_task.ps1`) runs this
+   whole cycle unattended at every log-on and every 4 hours** via `scripts/ops/win_refresh.ps1`: `refresh.py`, then a
+   stateless headless `claude -p` does the by-hand Zillow/Apartments/Zumper gather, subagent vetting, CL flagging,
+   purge, sync and `notify.py --best --quiet-if-empty` (a Telegram message only when the run found a qualifying
+   unit; no emails). Runs only while logged on (headful Chrome needs a desktop); skips if a run is going or one
+   started <90 min ago. Log: `data/refresh_cron.log`. Remove with `install_task.ps1 -Remove`. See THUMB_RULES.md. The hydrate
    step (`scripts/publish/hydrate_from_supabase.py`) **ALWAYS pulls the remote first — this
    runs unconditionally as step 0 of every refresh** — so a fresh checkout resumes
    WITHOUT re-vetting everything, and the final sync never deletes cloud rows merely
@@ -334,7 +337,16 @@ This is the full cycle. Run it end to end:
 5. `py scripts/publish/sync_supabase.py` — **publish to the cloud** so the public
    dashboard updates (re-run after vetting/purge so new scores/dedup land + purged
    rows drop). `refresh.py` already runs this once at the end; run it again here.
-6. **Telegram — ONE digest of the qualifying NEW picks from this fetch.**
+6. **Telegram — after EVERY run (user, 2026-12-01): `py scripts/publish/notify.py --best`.** One
+   message with this run's new whole units (first seen since the run's `last_pull_<region>`
+   watermark) that are **2+ bed / 2+ bath, under $3,800, in a good area** — Safe, or Caution with no
+   gunfire within ¼ mi (≤1 within ½ mi) and a Safe block within 0.25 mi (Heights edge by Hoboken,
+   Downtown by Newport), and **on the coastline side** — nearest Midtown PATH is Hoboken, Newport or
+   Grove Street (user 2026-12-01: deeper Journal Square isn't appealing). If none is under $3,800 the message says "Nothing under $3,800 this run"
+   and lists up to 3 good-area ones above it. Criteria: profile `best_message`
+   (`regions/jersey_city.yaml`); `--dry-run` previews. This replaces the `--new` digest below for
+   the Jersey City profile.
+   (Legacy) **ONE digest of the qualifying NEW picks from this fetch.**
    `py scripts/publish/notify.py --new` sends a single short, text-only message of the
    un-notified, qualifying picks from this fetch (NOT the top-N overall): each =
    name + price/type + area + trust/match + a one-line summary + a dashboard

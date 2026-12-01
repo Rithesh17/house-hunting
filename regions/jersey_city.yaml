@@ -134,6 +134,21 @@ crime_model:
 amenities:
   file: regions/jersey_city_pois.json
 
+# After-every-run Telegram message (user 2026-12-01; scripts/publish/notify.py --best): this
+# run's new whole units with 2+ bed / 2+ bath under max_price in a good area = Safe, or Caution
+# with the Safe gunfire rule (none within 1/4 mi, <= safe.gunfire_far_max within 1/2 mi) and a
+# Safe block within near_safe_miles (Heights edge by Hoboken, Downtown by Newport, ...).
+# Nothing under max_price -> the message says so and lists up to 3 good-area ones above it.
+best_message:
+  min_beds: 2
+  min_baths: 2
+  max_price: 3800
+  near_safe_miles: 0.25
+  min_legit_score: 60
+  # user 2026-12-01: stick to the coastline (Hoboken, Newport, Downtown) and units close to it;
+  # deeper Journal Square isn't appealing -> the unit's nearest Midtown PATH must be one of these
+  stations: ["Hoboken", "Newport", "Grove Street"]
+
 # --- sources ----------------------------------------------------------------------
 craigslist:
   site: https://newyork.craigslist.org

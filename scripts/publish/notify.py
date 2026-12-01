@@ -87,7 +87,7 @@ def _item_block(row) -> str:
     if d.get("verdict_summary"):
         s = d["verdict_summary"]
         lines.append(f"📝 {_h(s if len(s) <= 160 else s[:157] + '...')}")
-    lines.append(f"🔗 {_h(DASHBOARD_URL)}/#id={_h(d['id'])}")
+    lines.append(f"🔗 {_h(DASHBOARD_URL)}/?id={_h(d['id'])}")
     return "\n".join(lines)
 
 
@@ -134,8 +134,82 @@ def _chunk_blocks(header: str, blocks: list[str], footer: str,
     return msgs
 
 
+def good_area(row, bm: dict) -> str | None:
+    """'Safe' / 'Near Safe' when the unit's block counts as a good area for the best-listings
+    message (profile `best_message`), else None."""
+    a = geo.classify(row["lat"], row["lng"], row["area"], row["neighborhood"])
+    if a["area_tier"] == "ok":
+        return "Safe"
+    if a["area_tier"] != "caution" or a.get("gunfire_near") is None:
+        return None   # avoid, or a town rated as a whole (no block counts)
+    safe = (geo._crime_model() or {}).get("cfg", {}).get("safe", {})
+    if a["gunfire_near"] > 0 or a["gunfire_far"] > safe.get("gunfire_far_max", 1):
+        return None
+    return "Near Safe" if geo.near_safe(row["lat"], row["lng"], bm.get("near_safe_miles", 0.25)) else None
+
+
+def send_best(conn, cfg: dict, dry_run: bool = False, quiet_if_empty: bool = False) -> None:
+    """The after-every-run message (user 2026-12-01): this run's new whole units with
+    2+ bed / 2+ bath under the profile's best_message.max_price in a good area. "This run" =
+    first seen since the run's start-of-fetch watermark (last_pull_<region>)."""
+    bm = cfg["region"].get("best_message") or {}
+    cap = bm.get("max_price", 3800)
+    since = db.get_meta(conn, f"last_pull_{cfg['region']['slug']}")
+    rows = conn.execute(
+        "SELECT * FROM listings WHERE status='vetted' AND legit_score IS NOT NULL "
+        "AND first_seen_at >= ?", (since or "",)).fetchall()
+    pool = []
+    for r in rows:
+        if r["dup_group"] not in (None, r["id"]) or (r["legit_label"] or "") == "likely-scam":
+            continue
+        if (r["legit_score"] or 0) < bm.get("min_legit_score", 60):
+            continue
+        if (r["bedrooms"] or 0) < bm.get("min_beds", 2) or (r["bathrooms"] or 0) < bm.get("min_baths", 2):
+            continue
+        if bm.get("stations") and geo.nearest_midtown_path(r["lat"], r["lng"])[0] not in bm["stations"]:
+            continue   # coastline focus: Hoboken / Newport / Grove Street side only
+        tag = good_area(r, bm)
+        if tag and r["price"]:
+            pool.append((r, tag))
+    pool.sort(key=lambda x: (x[0]["price"] > cap, x[1] != "Safe", _rank_key(x[0])))
+    under = [(r, t) for r, t in pool if r["price"] < cap]
+    over = [(r, t) for r, t in pool if r["price"] >= cap][:3]
+    if quiet_if_empty and not pool:   # scheduled runs: no message when the run found nothing
+        print("Best-of-run: nothing qualifying this run; no message (quiet).")
+        return
+
+    def block(r, tag):
+        return _item_block(r).replace("📍 ", f"📍 {tag} · ", 1)
+
+    header = (f"🏠 <b>Jersey City — best of this run</b>\n"
+              f"2+ bed / 2+ bath under ${cap:,} in a Safe or near-Safe area")
+    blocks = [block(r, t) for r, t in under]
+    if not under:
+        blocks.append(f"Nothing under ${cap:,} this run.")
+        if over:
+            blocks.append(f"<b>Above ${cap:,}, good area:</b>")
+            blocks += [block(r, t) for r, t in over]
+    footer = f"🗺 Full ledger: {_h(DASHBOARD_URL)}"
+    msgs = _chunk_blocks(header, blocks, footer)
+    if dry_run:
+        print("\n---\n".join(msgs))
+        return
+    if all(send_text(m) for m in msgs):
+        for r, _ in under + over:
+            db.mark_notified(conn, r["id"])
+        conn.commit()
+        print(f"Sent best-of-run message: {len(under)} under ${cap:,}, {len(over) if not under else 0} above.")
+    else:
+        print("Best-of-run send failed.", file=sys.stderr)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--best", action="store_true",
+                    help="the after-every-run message: this run's new 2+bed/2+bath units under "
+                         "the profile's best_message.max_price in a Safe / near-Safe area "
+                         "(says so when there are none under the cap)")
+    ap.add_argument("--dry-run", action="store_true", help="with --best, print instead of sending")
     ap.add_argument("id", nargs="*", help="one or more post ids")
     ap.add_argument("--force", action="store_true",
                     help="send even if below thresholds (still blocks scams)")
@@ -182,6 +256,11 @@ def main() -> None:
 
     cfg = common.load_config()
     conn = db.connect()
+
+    if args.best:
+        send_best(conn, cfg, dry_run=args.dry_run, quiet_if_empty=args.quiet_if_empty)
+        conn.close()
+        return
 
     if args.list_new:
         rows = conn.execute(

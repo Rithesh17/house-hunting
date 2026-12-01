@@ -360,6 +360,27 @@ def classify(lat, lng, area_text: str | None = None,
             "unsafe": False}
 
 
+def near_safe(lat, lng, miles: float = 0.25) -> bool:
+    """True when a Safe ('ok') block lies within `miles` of a Caution unit, e.g. the Heights
+    edge by Hoboken or Downtown blocks next to Newport (user, 2026-12-01: the Telegram 'best
+    listings' message takes Safe units and Caution units close to Safe areas). Samples 8
+    bearings on two rings; points off land (the river) are skipped."""
+    if lat is None or lng is None:
+        return False
+    import math
+    for r in (miles / 2, miles):
+        dlat = r / 69.0
+        dlng = r / (69.0 * math.cos(math.radians(lat)))
+        for k in range(8):
+            a = math.radians(45 * k)
+            plat, plng = lat + dlat * math.cos(a), lng + dlng * math.sin(a)
+            if not neighborhood(plat, plng):
+                continue
+            if classify(plat, plng)["area_tier"] == "ok":
+                return True
+    return False
+
+
 # Area-aware MATCH multipliers: 'avoid' reads as a low match (≤30); 'caution' is
 # clearly discounted (okay, not prime); 'ok' is full.
 MATCH_FACTOR = {"avoid": 0.3, "caution": 0.7, "ok": 1.0}

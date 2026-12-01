@@ -406,7 +406,7 @@ def main():
               "data/research/<id>.json (Stage 1 + Stage 2) -> py scripts/vet/apply_verdicts.py "
               "-> py scripts/vet/dedup.py -> py scripts/publish/purge_db.py --execute "
               "-> py scripts/publish/sync_supabase.py "
-              "-> py scripts/publish/notify.py --new -> py scripts/publish/purge_images.py --all")
+              "-> py scripts/publish/notify.py --best -> py scripts/publish/purge_images.py --all")
     else:
         print("Nothing new to vet. Cloud + dashboard are up to date.")
 
