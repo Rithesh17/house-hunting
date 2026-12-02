@@ -677,6 +677,18 @@ function wirePeek() {
     full();
   });
   addEventListener("keydown", e => { if (e.key === "Escape") hidePeek(); });
+  // The full card: a swipe down (with its content scrolled to the top) collapses it back to the
+  // short card, like a tap on the map outside it (closing steps back to the short card's URL).
+  let t0 = null;
+  detail.addEventListener("touchstart", e => {
+    t0 = PHONE.matches && $(".detail__grid", detail).scrollTop <= 0 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  }, { passive: true });
+  detail.addEventListener("touchend", e => {
+    if (!t0) return;
+    const t = e.changedTouches[0], dy = t.clientY - t0.y, dx = Math.abs(t.clientX - t0.x);
+    t0 = null;
+    if (dy > 60 && dy > dx * 1.5) detail.close();
+  });
 }
 
 // Map filters sit behind the top-left "Filters" button. Wider screens: a floating vertical list
