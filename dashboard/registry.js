@@ -114,7 +114,7 @@ const linkedId = () => new URLSearchParams(location.search).get("id") ||
 
 let current = null;   // listing shown in the dialog (for the copy / share buttons)
 
-function openDetail(d, push = true, pan = false) {   // pan: a tapped pin (already on screen) only pans, no zoom
+function openDetail(d, push = true) {
   // Switching listings while the card is open replaces the entry, so closing returns to
   // the page instead of re-opening the previous listing.
   if (push) history[detail.open && history.state?.id ? "replaceState" : "pushState"]({ id: d.id }, "", `?id=${encodeURIComponent(d.id)}`);
@@ -128,8 +128,7 @@ function openDetail(d, push = true, pan = false) {   // pan: a tapped pin (alrea
     const r = detail.getBoundingClientRect(), m = map.getContainer().getBoundingClientRect();
     const phone = PHONE.matches;
     const pad = phone ? { bottom: m.bottom - r.top, top: 0, left: 0, right: 0 } : { right: m.right - r.left, top: 0, bottom: 0, left: 0 };
-    if (pan) focusHood(d, pad);   // a tapped pin: show its whole neighborhood
-    else map.easeTo({ center: [d.lng, d.lat], zoom: Math.max(map.getZoom(), 16), padding: pad });   // links: past clustering
+    focusPin(d, pad);
   }
 }
 
@@ -268,6 +267,7 @@ function apply() {
   const ids = new Set(shown.map(d => d.id));
   if (list) list.querySelectorAll(".card").forEach(c => { c.hidden = !ids.has(c.dataset.id); });
   syncGroupHeadings();
+  shownRows = shown;
   map?.getSource("listings")?.setData(asFeatures(shown));
 
   // histogram: listings passing the other filters, bars inside [lo, hi] lit
@@ -472,29 +472,36 @@ async function baseStyle() {
 // consensus rating (regions/jersey_city_safety.yaml -> safety-areas.geojson, clipped to the
 // shoreline). Readable at a glance but not overwhelming: a light tint over the buildings, a
 // solid border, beneath road labels and pins. No hover card (user 2026-12-02).
-// A tapped pin: fit the map to the whole neighborhood the unit is in (every piece of the safety
-// map's region with that name), leaving room for the card; falls back to the pin itself.
-let hoods = [];   // [{ key, bbox, rings }] from safety-areas.geojson
-function inRing(x, y, ring) {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
-    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+// Selecting a pin (a tap, or arriving with ?id=): zoom out as far as possible while no pins in
+// view are merged into a cluster, but never further out than PIN_MIN_ZOOM (user 2026-12-02: about a
+// dozen blocks across on a phone). Clusters follow the listings source (CLUSTER_PX within one whole
+// zoom level, none above CLUSTER_MAX), so this checks the pins the filters show, in the part of
+// the map not covered by the card, at each candidate zoom.
+const PIN_MIN_ZOOM = 15, CLUSTER_PX = 50, CLUSTER_MAX = 15;   // = clusterRadius / clusterMaxZoom below
+let shownRows = [];   // listings the filters currently show (apply())
+const merc = (lng, lat, z) => {   // Web Mercator pixel position at zoom z (512px tiles)
+  const ws = 512 * 2 ** z, s = Math.sin(lat * Math.PI / 180);
+  return [(lng + 180) / 360 * ws, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * ws];
+};
+function pinZoom(d, pad) {
+  const c = map.getContainer(), W = c.clientWidth, H = c.clientHeight;
+  const pts = shownRows.filter(r => r.lat != null && r.lng != null);
+  for (let z = PIN_MIN_ZOOM; z <= CLUSTER_MAX + 1; z += 0.25) {
+    if (z > CLUSTER_MAX + 0.999) return z;   // past clustering: every pin stands alone
+    const [tx, ty] = merc(d.lng, d.lat, z);
+    const left = tx - pad.left - (W - pad.left - pad.right) / 2, top = ty - pad.top - (H - pad.top - pad.bottom) / 2;
+    const zc = Math.floor(z), at = pts.map(r => merc(r.lng, r.lat, zc));
+    const clustered = pts.some((r, i) => {
+      const [x, y] = merc(r.lng, r.lat, z);
+      if (x < left || x > left + W || y < top || y > top + H - pad.bottom) return false;   // not in view
+      return at.some((q, j) => j !== i && Math.hypot(q[0] - at[i][0], q[1] - at[i][1]) <= CLUSTER_PX);
+    });
+    if (!clustered) return z;
   }
-  return inside;
+  return CLUSTER_MAX + 1;
 }
-function focusHood(d, pad) {
-  const hit = hoods.find(h => d.lng >= h.bbox[0] && d.lng <= h.bbox[2] && d.lat >= h.bbox[1] && d.lat <= h.bbox[3] &&
-                              h.rings.some(poly => inRing(d.lng, d.lat, poly[0]) && !poly.slice(1).some(r => inRing(d.lng, d.lat, r))));
-  const pieces = hit ? hoods.filter(h => h.key === hit.key) : [];
-  if (!pieces.length) { map.easeTo({ center: [d.lng, d.lat], padding: pad }); return; }
-  const b = new maplibregl.LngLatBounds();
-  pieces.forEach(h => { b.extend([h.bbox[0], h.bbox[1]]); b.extend([h.bbox[2], h.bbox[3]]); });
-  b.extend([d.lng, d.lat]);
-  const m = 40;   // breathing room around the neighborhood
-  map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });   // an earlier card's padding would add to this fit's
-  map.fitBounds(b, { padding: { top: pad.top + 60, bottom: pad.bottom + m, left: pad.left + m, right: pad.right + m },
-                     maxZoom: 16, duration: 700 });
+function focusPin(d, pad) {
+  map.easeTo({ center: [d.lng, d.lat], zoom: pinZoom(d, pad), padding: pad, duration: 700 });
 }
 
 const TIER_COLOR = { ok: "#2f9e5a", mostly: "#9cb52c", caution: "#e0892b", avoid: "#d4453b" };
@@ -502,12 +509,6 @@ async function addSafetyAreas() {
   const data = await fetch("/safety-areas.geojson").then(r => r.ok ? r.json() : null).catch(() => null);
   if (!data) return;
   map.addSource("safety", { type: "geojson", data });
-  hoods = data.features.filter(f => f.properties.kind === "region").map(f => {
-    const rings = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
-    const xs = rings.flatMap(p => p[0].map(c => c[0])), ys = rings.flatMap(p => p[0].map(c => c[1]));
-    return { key: `${f.properties.area}/${f.properties.name}`, rings,
-             bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
-  });
   const below = map.getStyle().layers.find(l => l.type === "symbol")?.id;   // under every label
   const color = ["match", ["get", "tier"], "ok", TIER_COLOR.ok, "mostly", TIER_COLOR.mostly, "caution", TIER_COLOR.caution, TIER_COLOR.avoid];
   const region = ["==", ["get", "kind"], "region"];
@@ -573,7 +574,7 @@ async function initMap(rows) {
     await icon.decode();
     map.addImage("pin", icon, { pixelRatio: 1 });
     await addSafetyAreas();
-    map.addSource("listings", { type: "geojson", cluster: true, clusterRadius: 50, clusterMaxZoom: 15,
+    map.addSource("listings", { type: "geojson", cluster: true, clusterRadius: CLUSTER_PX, clusterMaxZoom: CLUSTER_MAX,
       data: asFeatures(placed) });
     map.addLayer({ id: "cluster-halo", type: "circle", source: "listings", filter: ["has", "point_count"],
       paint: { "circle-color": gold, "circle-opacity": 0.3, "circle-radius": ["step", ["get", "point_count"], 19, 10, 24, 25, 30] } });
@@ -644,7 +645,7 @@ async function initMap(rows) {
 const peek = $(".map-peek");
 let peeked = null;
 function pickPin(d) {
-  if (!PHONE.matches || detail.open) { hidePeek(true); openDetail(d, true, true); return; }
+  if (!PHONE.matches || detail.open) { hidePeek(true); openDetail(d); return; }
   showPeek(d);
 }
 function showPeek(d) {   // the address bar names the shown listing (?id=), without a history step
@@ -655,7 +656,7 @@ function showPeek(d) {   // the address bar names the shown listing (?id=), with
   if (!map?.getLayer("pin-selected")) return;   // map still loading: its load handler calls back
   markPin(d);
   const r = peek.getBoundingClientRect(), m = map.getContainer().getBoundingClientRect();
-  focusHood(d, { bottom: m.bottom - r.top, top: 0, left: 0, right: 0 });
+  focusPin(d, { bottom: m.bottom - r.top, top: 0, left: 0, right: 0 });
 }
 function hidePeek(keepUrl = false) {
   if (!peek || peek.hidden) return;
@@ -665,7 +666,7 @@ function hidePeek(keepUrl = false) {
 }
 function wirePeek() {
   if (!peek) return;
-  const full = () => { const d = peeked; hidePeek(true); if (d) openDetail(d, true, true); };   // closing it comes back here
+  const full = () => { const d = peeked; hidePeek(true); if (d) openDetail(d); };   // closing it comes back here
   let y0 = null;
   peek.addEventListener("pointerdown", e => { y0 = e.clientY; peek.setPointerCapture(e.pointerId); });   // keep the swipe's end
   peek.addEventListener("pointerup", e => {   // swipe up (40px+) opens the full card
