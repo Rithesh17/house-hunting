@@ -22,7 +22,7 @@ line; detail: beside the neighborhood; user 2026-12-02); a Safety checklist filt
 NO hover text — the map legend (top right) is one block of 4 toggle rows driving that same checklist.
 Map: filters sit behind a top-left "Filters" button (desktop: floating vertical list, live; phones:
 full-screen panel with Reset / Apply); on phones a pin tap shows a short card (tap / swipe up = full card);
-a pin tap fits the map to the pin's whole neighborhood.
+selecting a pin zooms out as far as possible (cap zoom 15) with no clustered pins in view.
 **Match ignores area for this profile** (user 2026-12-02: match_factor all 1.0 — Match = the unit only;
 safety is its own tag). Current user
 focus (2026-11-27): **whole 2BR/2BA only, ≤ $4,200** (≤ $5,000 only if exceptional),
