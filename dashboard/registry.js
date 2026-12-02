@@ -123,7 +123,7 @@ function openDetail(d, push = true, pan = false) {   // pan: a tapped pin (alrea
   detail.scrollTop = 0;
   if (!detail.open) PAGE === "map" ? detail.show() : detail.showModal();
   $(".detail__grid", detail).scrollTop = 0;   // map: side panel, map stays usable
-  if (map?.getLayer("pin-selected")) map.setFilter("pin-selected", ["==", ["get", "id"], d.id]);
+  markPin(d);
   if (map && d.lat != null) {   // keep the pin visible beside / above the card
     const r = detail.getBoundingClientRect(), m = map.getContainer().getBoundingClientRect();
     const phone = PHONE.matches;
@@ -136,7 +136,11 @@ function openDetail(d, push = true, pan = false) {   // pan: a tapped pin (alrea
 function syncFromUrl() {
   const d = byId.get(linkedId());
   if (d && detail.open && current?.id === d.id) return;   // already showing it: keep its scroll state
-  if (d) openDetail(d, false); else if (detail.open) detail.close();
+  // Map on phones: a listing in the address bar shows as the short card first (arriving from
+  // "View in Map", a shared link, or closing the full card); the full card opens from it.
+  if (d && PAGE === "map" && PHONE.matches && !detail.open) { if (peeked?.id !== d.id) showPeek(d); return; }
+  if (d) openDetail(d, false);
+  else { if (detail.open) detail.close(); hidePeek(); }
 }
 
 function wireDetail() {
@@ -160,7 +164,7 @@ document.addEventListener("pointerdown", e => {   // pointerdown: before the mod
   location.href = link.href;
 }, true);
 detail.addEventListener("close", () => {
-  if (map?.getLayer("pin-selected")) map.setFilter("pin-selected", ["==", ["get", "id"], ""]);
+  markPin(null);
   if (leaving || !linkedId()) return;
   if (history.state?.id) history.back();             // opened here: step back to the list
   else history.replaceState(null, "", location.pathname);  // arrived via a shared link
@@ -239,6 +243,9 @@ function checklistSummary(name, picked, all, plural, label = v => v) {
 let ROWS = [];
 const asFeatures = rows => ({ type: "FeatureCollection", features: rows.filter(d => d.lat != null && d.lng != null)
   .map(d => ({ type: "Feature", properties: { id: d.id }, geometry: { type: "Point", coordinates: [d.lng, d.lat] } })) });
+
+// Highlight one listing's pin on the map (null clears it).
+const markPin = d => map?.getSource("selected")?.setData(asFeatures(d ? [d] : []));
 
 const bedbathKey = d => `${d.bedrooms ?? "?"}-${d.bathrooms ?? "?"}`;
 const bedbathLabel = key => { const [b, a] = key.split("-"); return `${b} bd / ${a} ba`; };
@@ -485,6 +492,7 @@ function focusHood(d, pad) {
   pieces.forEach(h => { b.extend([h.bbox[0], h.bbox[1]]); b.extend([h.bbox[2], h.bbox[3]]); });
   b.extend([d.lng, d.lat]);
   const m = 40;   // breathing room around the neighborhood
+  map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });   // an earlier card's padding would add to this fit's
   map.fitBounds(b, { padding: { top: pad.top + 60, bottom: pad.bottom + m, left: pad.left + m, right: pad.right + m },
                      maxZoom: 16, duration: 700 });
 }
@@ -577,7 +585,9 @@ async function initMap(rows) {
     // single listing: teardrop pin with a house (icons/map-pin.svg), tip on the location
     map.addLayer({ id: "pins", type: "symbol", source: "listings", filter: ["!", ["has", "point_count"]],
       layout: { "icon-image": "pin", "icon-size": 0.45, "icon-anchor": "bottom", "icon-allow-overlap": true } });
-    map.addLayer({ id: "pin-selected", type: "symbol", source: "listings", filter: ["==", ["get", "id"], ""],
+    // the chosen unit: its own unclustered source, so it shows even where its neighbours cluster
+    map.addSource("selected", { type: "geojson", data: asFeatures([]) });
+    map.addLayer({ id: "pin-selected", type: "symbol", source: "selected",
       layout: { "icon-image": "pin", "icon-size": 0.65, "icon-anchor": "bottom", "icon-allow-overlap": true } });
     map.on("click", "clusters", async e => {   // zoom into a cluster
       const f = e.features[0];
@@ -615,8 +625,13 @@ async function initMap(rows) {
       placed.forEach(d => b.extend([d.lng, d.lat]));
       map.fitBounds(b, { padding: 40, duration: 0 });
     }
+    // map credits: start collapsed to the (i) button (MapLibre opens them on load)
+    const credits = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
+    credits?.classList.remove("maplibregl-compact-show");
+    credits?.removeAttribute("open");
     apply();   // filters chosen before the map finished loading
     if (current && detail.open) openDetail(current, false);   // a shared ?id= link opened before the map was ready
+    if (peeked) showPeek(peeked);
   });
   initFilters(rows);
   apply();
@@ -629,22 +644,28 @@ async function initMap(rows) {
 const peek = $(".map-peek");
 let peeked = null;
 function pickPin(d) {
-  if (!PHONE.matches || detail.open) { hidePeek(); openDetail(d, true, true); return; }
+  if (!PHONE.matches || detail.open) { hidePeek(true); openDetail(d, true, true); return; }
+  showPeek(d);
+}
+function showPeek(d) {   // the address bar names the shown listing (?id=), without a history step
   peeked = d;
   fillSlots(peek, d);
   peek.hidden = false;
-  map.setFilter("pin-selected", ["==", ["get", "id"], d.id]);
+  if (linkedId() !== d.id) history.replaceState(null, "", `?id=${encodeURIComponent(d.id)}`);
+  if (!map?.getLayer("pin-selected")) return;   // map still loading: its load handler calls back
+  markPin(d);
   const r = peek.getBoundingClientRect(), m = map.getContainer().getBoundingClientRect();
   focusHood(d, { bottom: m.bottom - r.top, top: 0, left: 0, right: 0 });
 }
-function hidePeek() {
+function hidePeek(keepUrl = false) {
   if (!peek || peek.hidden) return;
   peek.hidden = true; peeked = null;
-  if (!detail.open && map?.getLayer("pin-selected")) map.setFilter("pin-selected", ["==", ["get", "id"], ""]);
+  if (!keepUrl && linkedId() && !detail.open) history.replaceState(null, "", location.pathname);
+  if (!detail.open) markPin(null);
 }
 function wirePeek() {
   if (!peek) return;
-  const full = () => { const d = peeked; hidePeek(); if (d) openDetail(d, true, true); };
+  const full = () => { const d = peeked; hidePeek(true); if (d) openDetail(d, true, true); };   // closing it comes back here
   let y0 = null;
   peek.addEventListener("pointerdown", e => { y0 = e.clientY; peek.setPointerCapture(e.pointerId); });   // keep the swipe's end
   peek.addEventListener("pointerup", e => {   // swipe up (40px+) opens the full card
