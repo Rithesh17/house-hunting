@@ -1,0 +1,108 @@
+# Safety by AREA (user 2026-12-02): every region is rated from what residents, local forums
+# and neighborhood guides say about it, on a 4-step scale: ok (Safe) / mostly (Mostly safe) /
+# caution / avoid. Strict on Avoid, a little lenient on Safe.
+#
+# Granularity (user 2026-12-02: "make the safety more granular"): the map is built from Census
+# block groups (TIGER, a few blocks each, streets as edges). Each block group starts with the
+# consensus rating of the official Jersey City neighborhood it sits in (`regions` below), then
+# can only go DOWN, via:
+#   * `pockets` - spots people name online as ones to avoid (e.g. the Tonnelle Ave motel strip);
+#   * `hotspots` - a real cluster of gunfire in the JCPD data for the block group (not a single
+#     report; robbery/assault counts are NOT used - busy hubs like the Newport mall and the
+#     Journal Square station inflate them).
+# Other towns are rated whole (no consensus below town level). Built by
+# scripts/area/build_safety_map.py -> regions/jersey_city_safety_areas.json (what geo.classify
+# reads) + dashboard/safety-areas.geojson (the map). Re-run after editing, then sync + deploy.
+#
+# Consensus sources read 2026-12-02: r/jerseycity threads, City-Data and BiggerPockets forums,
+# Niche resident reviews, AreaVibes / CrimeGrade / HomeSnacks rankings, Wikivoyage, local
+# realtor guides. They agree on the extremes: Downtown, the waterfront, Hamilton Park, Paulus
+# Hook and Hoboken are safe; Greenville and Bergen-Lafayette are the areas to avoid; Journal
+# Square, McGinley Square, the West Side and the inner Heights are mixed.
+
+hotspots:
+  edge_m: 40              # incidents on a block group's boundary streets count for it
+  avoid:     { gunfire_min: 3, shot_min: 1 }   # 3+ gunfire incidents, at least one person shot
+  step_down: { gunfire_min: 2, shot_min: 1 }   # 2 with someone shot: one step down
+  # 'gunfire' = homicide, shooting hit, shots fired; 'shot' = homicide or shooting hit
+
+pockets:
+  - name: Tonnelle Ave motel strip
+    tier: avoid
+    note: "Along Tonnelle Ave (US 1&9) north of Journal Square: a motel and truck strip that guides say is best avoided."
+    within_m: 120
+    min_share: 0.3        # block groups with at least this share of their area by the road
+    line: [[-74.06635, 40.73906], [-74.0636, 40.74131], [-74.06176, 40.74696], [-74.061, 40.74861],
+           [-74.05841, 40.75162], [-74.05415, 40.75712], [-74.0516, 40.7596], [-74.04551, 40.768]]
+
+regions:
+  # ---- Downtown: consistently named the safest part of the city --------------------
+  Downtown / Newport:          { tier: ok, note: "Newport waterfront: high-rise towers, security, busy day and night. Widely called one of the safest parts of Jersey City." }
+  Downtown / Metroplaza:       { tier: ok, note: "Between Newport and Harsimus Cove. Part of the waterfront that guides consistently call safe." }
+  Downtown / Hoboken Yards:    { tier: ok, note: "By Hoboken Terminal and the Newport towers. Waterfront area generally called safe." }
+  Downtown / Harborside:       { tier: ok, note: "Harborside offices and towers on the waterfront. Generally called safe." }
+  Downtown / Exchange Place:   { tier: ok, note: "Exchange Place financial district. Busy, well-policed waterfront; generally called safe." }
+  Downtown / Powerhouse:       { tier: ok, note: "Powerhouse Arts District, by the waterfront. Generally called safe." }
+  Downtown / Palus Hook:       { tier: ok, note: "Paulus Hook brownstones and waterfront. Regularly named among the safest neighborhoods in the city." }
+  Downtown / Gregory Park:     { tier: ok, note: "Between Paulus Hook and Liberty Harbor. Part of Downtown, generally called safe." }
+  Downtown / Liberty Harbor:   { tier: ok, note: "Liberty Harbor and its new developments by the Morris Canal. Generally called safe." }
+  Downtown / Harbor Place:     { tier: ok, note: "Liberty Harbor North, new development by the light rail. Generally called safe, quieter at night." }
+  Downtown / Van Vorst Park:   { tier: ok, note: "Van Vorst Park brownstones. Residents and guides call the historic district safe." }
+  Downtown / Harsimus Cove:    { tier: ok, note: "Harsimus Cove brownstones by Grove Street. Residents and guides call it safe." }
+  Downtown / Hamilton Park:    { tier: ok, note: "Hamilton Park brownstones. Often called one of the most pleasant and safest neighborhoods in the city." }
+  Downtown / Village:          { tier: mostly, note: "The Village, west of Grove Street. Downtown, generally called safe; a little quieter toward Brunswick St." }
+  Downtown / Van Leer:         { tier: mostly, note: "North edge of Downtown by Hoboken and the Holland Tunnel. Mixed new towers and older blocks; generally fine." }
+  Downtown / Bates:            { tier: caution, note: "West edge of Downtown toward Bergen-Lafayette (around Grand and Montgomery St). Residents say it gets rougher west of here." }
+
+  # ---- The Heights: east side by Hoboken is the safe part; inner Heights is mixed -----
+  Heights / Palisade:          { tier: mostly, note: "South Heights along Palisade Ave above Hoboken. Residents call this edge of the Heights safe and family-friendly." }
+  Heights / Washington Village: { tier: mostly, note: "East Heights by Hoboken and Riverview Park. Commonly called the safest part of the Heights." }
+  Heights / Waverly:           { tier: mostly, note: "South-east Heights by the Hoboken line. Residential and generally called safe." }
+  Heights / Mount Pleasant:    { tier: mostly, note: "North-east Heights by Weehawken. Residential and generally called safe." }
+  Heights / Hudson City:       { tier: mostly, note: "Central Heights around Central Ave. Residents mostly feel safe, with some blocks they don't." }
+  Heights / Resorvior:         { tier: caution, note: "Around the Reservoir and Summit Ave. Mixed reports; closer to Journal Square it gets rougher." }
+  Heights / Western Slope:     { tier: caution, note: "West Heights toward Tonnelle Ave. Mixed; residents call the Tonnelle side less pleasant." }
+  Heights / Sparrow Hill:      { tier: caution, note: "West Heights down toward Tonnelle Ave and its motel strip, which guides say to avoid." }
+  Heights / Meadowlands:       { tier: caution, note: "Industrial lowland west of the Heights. Few residents; deserted at night." }
+
+  # ---- Journal Square / McGinley Square: improving, but mixed ------------------------
+  Journal Square / Journal Square: { tier: caution, note: "Journal Square: busy transit hub, improving fast, but still named among the city's rougher areas, especially at night." }
+  Journal Square / St. Aedens:  { tier: caution, note: "McGinley Square. Rankings disagree; residents describe it as mixed and improving." }
+  Journal Square / St.Joes:     { tier: caution, note: "Hilltop, between Journal Square and Downtown. Mixed reports; rougher toward Journal Square." }
+  Journal Square / The Island:  { tier: caution, note: "Between Journal Square and Downtown. Mixed reports." }
+  Journal Square / Mill Creek:  { tier: caution, note: "Lowland between Journal Square and Downtown by the Turnpike extension. Mixed; quiet at night." }
+
+  # ---- West Side: mixed; the West Side neighborhood itself is the rough part ---------
+  West Side / West Side:       { tier: avoid, note: "Around West Side Ave south of Lincoln Park. Commonly listed among the city's more dangerous areas." }
+  West Side / Marion:          { tier: caution, note: "Marion, by Journal Square. Mixed reports." }
+  West Side / St. Pete:        { tier: caution, note: "By St. Peter's University and Journal Square. Mixed reports." }
+  West Side / West End:        { tier: caution, note: "North of Journal Square toward Route 1&9. Mixed; residents warn about the Tonnelle Ave motel strip." }
+  West Side / Lincoln Park:    { tier: caution, note: "Lincoln Park and around. The park side is pleasant; the area as a whole gets mixed reports." }
+  West Side / Hackensack:      { tier: caution, note: "Hackensack riverfront, west of Route 440. Mixed; quiet at night." }
+  West Side / Bayside:         { tier: caution, note: "By Route 440 and the Hackensack River. Mixed reports." }
+
+  # ---- Bergen-Lafayette: consistently named an area to avoid (strict) ----------------
+  Bergen-Lafayette / Lafayette:            { tier: avoid, note: "Lafayette / Communipaw. Bergen-Lafayette is consistently named one of the two areas to avoid in Jersey City." }
+  Bergen-Lafayette / Bergen Hill:          { tier: avoid, note: "Bergen Hill, Bergen-Lafayette. Consistently named among the areas to avoid." }
+  Bergen-Lafayette / Jackson Hill:         { tier: avoid, note: "Jackson Hill (Martin Luther King Dr). Consistently named among the areas to avoid." }
+  Bergen-Lafayette / Lafayette Industrial: { tier: avoid, note: "Industrial Bergen-Lafayette by the light rail. Part of the area residents say to avoid." }
+  Bergen-Lafayette / Canal Crossing:       { tier: avoid, note: "Canal Crossing redevelopment area, Bergen-Lafayette. Part of the area residents say to avoid." }
+  Bergen-Lafayette / LSP Industrial:       { tier: avoid, note: "Industrial land by Liberty State Park, Bergen-Lafayette. Deserted at night." }
+  Bergen-Lafayette / Liberty State Park:   { tier: caution, note: "Liberty State Park itself. Busy and safe by day; empty after dark." }
+
+  # ---- Greenville: consistently named the most dangerous area (strict) ---------------
+  Greenville / Jackson Hill:      { tier: avoid, note: "Greenville. Consistently named the most dangerous part of Jersey City." }
+  Greenville / State College:     { tier: avoid, note: "Greenville. Consistently named the most dangerous part of Jersey City." }
+  Greenville / South Greenville:  { tier: avoid, note: "Greenville. Consistently named the most dangerous part of Jersey City." }
+  Greenville / Our Lady of Mercy: { tier: avoid, note: "Greenville. Consistently named the most dangerous part of Jersey City." }
+  Greenville / Bayside:           { tier: avoid, note: "Greenville by Route 440. Part of the area residents say to avoid." }
+  Greenville / Country Village:   { tier: avoid, note: "Greenville. Part of the area residents say to avoid." }
+  Greenville / Greenville Yards:  { tier: avoid, note: "Industrial Greenville rail yards. Deserted; part of the area residents say to avoid." }
+  Greenville / Society Hill:      { tier: caution, note: "Society Hill, a gated townhouse community inside Greenville. Fine inside the gates, but surrounded by Greenville." }
+  Greenville / Port Liberte:      { tier: ok, note: "Port Liberte, a gated waterfront community. Called safe, though isolated." }
+
+towns:
+  Hoboken:       { tier: ok, note: "Hoboken. Widely called one of the safest cities in the area; violent crime about a third of Jersey City's per resident." }
+  Weehawken:     { tier: ok, note: "Weehawken. Quiet and residential; regularly described as very safe." }
+  Union City:    { tier: caution, note: "Union City. Mixed: the Park Ave side by Weehawken is called nicer; the single-digit streets by Bergenline less so." }
+  West New York: { tier: caution, note: "West New York. Mixed reports: busy Bergenline Ave, quieter by the Boulevard East cliffs." }

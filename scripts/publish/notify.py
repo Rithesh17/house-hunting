@@ -144,6 +144,8 @@ def good_area(row, bm: dict) -> str | None:
     a = geo.classify(row["lat"], row["lng"], row["area"], row["neighborhood"])
     if a["area_tier"] == "ok":
         return "Safe"
+    if a["area_tier"] == "mostly":
+        return "Mostly safe"
     if a["area_tier"] != "caution":
         return None   # avoid
     return "Near Safe" if geo.near_safe(row["lat"], row["lng"], bm.get("near_safe_miles", 0.25)) else None

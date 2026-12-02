@@ -26,7 +26,14 @@ function ts { (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') }
 # Skip when another run is going, or one started under 90 minutes ago (e.g. a log-on right after
 # a scheduled run). A lock older than 4 hours is stale (crashed run) and is ignored.
 if ((Test-Path $LOCK) -and ((Get-Date) - (Get-Item $LOCK).LastWriteTime).TotalHours -lt 4) {
-    "$(ts)  skip: another run holds the lock" | Out-File -Append -Encoding utf8 $LOG; exit 0
+    # The lock holds the owning PowerShell PID. A run that was killed outright never reaches its
+    # `finally`, so its lock survives: only honour the lock while that process is still alive.
+    $owner = (Get-Content $LOCK -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if ($owner -and (Get-Process -Id ([int]$owner) -ErrorAction SilentlyContinue)) {
+        "$(ts)  skip: another run holds the lock (pid $owner)" | Out-File -Append -Encoding utf8 $LOG; exit 0
+    }
+    "$(ts)  stale lock from pid $owner (process gone) - taking over" | Out-File -Append -Encoding utf8 $LOG
+    py scripts/refresh.py --teardown-chromerpc *>&1 | Out-File -Append -Encoding utf8 $LOG
 }
 if ((Test-Path $STAMP) -and ((Get-Date) - (Get-Item $STAMP).LastWriteTime).TotalMinutes -lt 90) {
     "$(ts)  skip: last run started under 90 min ago" | Out-File -Append -Encoding utf8 $LOG; exit 0

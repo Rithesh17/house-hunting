@@ -2,3 +2,4 @@ requests>=2.31
 beautifulsoup4>=4.12
 pyyaml>=6.0
 python-dotenv>=1.0
+shapely>=2.0   # scripts/area/build_safety_map.py (clip map regions to land)

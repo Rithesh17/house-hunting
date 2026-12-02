@@ -6,7 +6,7 @@ const SUPABASE_ANON_KEY = window.REGISTRY_CONFIG.key;   // public anon key: SELE
 const COLUMNS = "id,url,source,price,bedrooms,bathrooms,image_urls,building_name,address,lat,lng,street,locality,short_address,region," +
                 "path_station,path_miles,walk_url,nearby,unit_tags,legit_score,fit_score,legit_label,area_tier,area_note,area_counts," +
                 "verdict_summary,recommendation,red_flags,trust_reason,match_reason,first_seen_at";
-const ORDER = { ok: 0, caution: 1, avoid: 2 };
+const ORDER = { ok: 0, mostly: 1, caution: 2, avoid: 3 };   // "Recommended": safer areas first
 const SITE_NAMES = { zillow: "Zillow", zumper: "Zumper", craigslist: "Craigslist", apartments: "Apartments.com", streeteasy: "StreetEasy" };
 const SITE_LOGOS = { zillow: "/icons/zillow.svg", zumper: "/icons/zumper.svg", craigslist: "/icons/craigslist.svg",
                      apartments: "/icons/apartments-logo.png", streeteasy: "/icons/streeteasy.svg" };
@@ -23,13 +23,11 @@ const TAG_INFO = {
   "Walk-up": "No elevator, and the unit is on the 3rd floor or higher.",
   "Half bath": "One of the counted bathrooms is a half bath (toilet and sink, no shower).",
 };
-// Block safety (area_tier, scripts/lib/geo.py): the box beside the neighborhood name. Its
-// hover shows this meaning plus the listing's own area_note (the incident counts).
-const SAFETY = {
-  ok: { label: "Safe", text: "Among the calmest places in the search area, with little or no violent crime recently." },
-  caution: { label: "Caution", text: "Be a little alert: some violent crime nearby recently." },
-  avoid: { label: "Avoid", text: "Don't stay here: gunfire or frequent violent crime nearby recently." },
-};
+// Area safety (area_tier, scripts/lib/geo.py) = the consensus rating of the region the unit
+// sits in. Shown as a coloured tag beside each card's address + in the detail (user 2026-12-02,
+// matching the map's colours), as the map's regions, and as the Safety filter (a checklist; the
+// map legend's toggle buttons drive the same checkboxes).
+const SAFETY = { ok: { label: "Safe" }, mostly: { label: "Mostly safe" }, caution: { label: "Caution" }, avoid: { label: "Avoid" } };
 const slug = s => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const money = v => `$${Math.round(v).toLocaleString("en-US")}`;
 const k = v => v >= 1000 ? `$${+(v / 1000).toFixed(1)}K` : `$${v}`;
@@ -38,6 +36,8 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const PAGE = document.body.dataset.page;   // "list" | "map"
 const form = $('[data-role="filters"]'), list = $('[data-role="list"]');
 let detail = null, map = null;
+const TIERS = ["ok", "mostly", "caution", "avoid"];
+const PHONE = matchMedia("(max-width: 560px)");   // = the phone breakpoint in styles.css
 const bind = (name, value) => { $(`[data-bind="${name}"]`).value = value; };
 
 // Fill every [data-slot] under `root` from listing `d` (same slots in card + detail).
@@ -69,33 +69,9 @@ function fillSlots(root, d) {
                  Object.assign(document.createElement("dd"), { className: "nearby__text", textContent: text }));
       return row;
     }));
-    else if (key === "area_tier") {   // Safe / Caution / Avoid box beside the neighborhood, hover = what it's based on
-      const s = SAFETY[v];
-      el.hidden = !s;
-      if (!s) continue;
-      el.className = `safety safety--${v}`;
-      const tip = Object.assign(document.createElement("span"), { className: "info__tip", id: "safety-tip" });
-      tip.setAttribute("role", "tooltip");
-      tip.append(Object.assign(document.createElement("strong"), { textContent: `${s.label}: ` }), s.text);
-      // area_counts: incidents around the block, as a small table
-      const ac = d.area_counts;
-      if (ac) {
-        const table = Object.assign(document.createElement("table"), { className: "info__tip-table" });
-        const row = (cells, head) => {
-          const tr = document.createElement("tr");
-          cells.forEach((c, i) => tr.append(Object.assign(document.createElement(head || i === 0 ? "th" : "td"), { textContent: c })));
-          return tr;
-        };
-        table.append(row(["Radius", "Gunshots", "Assaults/​Robberies"], true),
-                     row(["Quarter mile", ...ac.quarter]), row(["Half mile", ...ac.half]));
-        tip.append(table);
-      }
-      // area_note: one line per "\n"; the last line is the data source, in small text
-      const lines = (d.area_note || "").split("\n").filter(Boolean);
-      lines.forEach((line, i) => tip.append(Object.assign(document.createElement("span"),
-        { className: i === lines.length - 1 ? "info__tip-src" : "info__tip-line", textContent: line })));
-      el.setAttribute("aria-describedby", "safety-tip");
-      el.replaceChildren(s.label, tip);
+    else if (key === "area_tier") {   // Safe / Mostly safe / Caution / Avoid: the map area the unit sits in
+      el.textContent = SAFETY[v]?.label || "";
+      el.dataset.tier = v || "";
     }
     else if (key === "unit_tags") el.replaceChildren(...(v || []).map((t, i) => {   // what the unit lacks (labels only)
       const li = Object.assign(document.createElement("li"), { className: "unit-tags__tag", tabIndex: 0, textContent: t });
@@ -138,7 +114,7 @@ const linkedId = () => new URLSearchParams(location.search).get("id") ||
 
 let current = null;   // listing shown in the dialog (for the copy / share buttons)
 
-function openDetail(d, push = true) {
+function openDetail(d, push = true, pan = false) {   // pan: a tapped pin (already on screen) only pans, no zoom
   // Switching listings while the card is open replaces the entry, so closing returns to
   // the page instead of re-opening the previous listing.
   if (push) history[detail.open && history.state?.id ? "replaceState" : "pushState"]({ id: d.id }, "", `?id=${encodeURIComponent(d.id)}`);
@@ -150,10 +126,10 @@ function openDetail(d, push = true) {
   if (map?.getLayer("pin-selected")) map.setFilter("pin-selected", ["==", ["get", "id"], d.id]);
   if (map && d.lat != null) {   // keep the pin visible beside / above the card
     const r = detail.getBoundingClientRect(), m = map.getContainer().getBoundingClientRect();
-    const phone = matchMedia("(max-width: 560px)").matches;
-    map.easeTo({ center: [d.lng, d.lat], zoom: Math.max(map.getZoom(), 16),   // past clustering, so the pin shows
-                 padding: phone ? { bottom: m.bottom - r.top, top: 0, left: 0, right: 0 }
-                                                       : { right: m.right - r.left, top: 0, bottom: 0, left: 0 } });
+    const phone = PHONE.matches;
+    const pad = phone ? { bottom: m.bottom - r.top, top: 0, left: 0, right: 0 } : { right: m.right - r.left, top: 0, bottom: 0, left: 0 };
+    if (pan) focusHood(d, pad);   // a tapped pin: show its whole neighborhood
+    else map.easeTo({ center: [d.lng, d.lat], zoom: Math.max(map.getZoom(), 16), padding: pad });   // links: past clustering
   }
 }
 
@@ -272,14 +248,14 @@ function apply() {
   const combos = new FormData(form).getAll("bedbath");   // multi-select: any of the ticked combos
   const sources = new FormData(form).getAll("source");
   const stations = new FormData(form).getAll("station"), regions = new FormData(form).getAll("region");
-  const safety = new FormData(form).getAll("safety");                  // block rating: ok (Safe) / caution / avoid
+  const tiers = pickedTiers();                                        // area safety ([] = all)
   const tmin = +f.tmin || 0, mmin = +f.mmin || 0;                      // minimum Trust / Match
   const lo = Math.min(+f.pmin, +f.pmax), hi = Math.max(+f.pmin, +f.pmax), top = +form.elements.pmax.max;
   const others = ROWS.filter(d => (!stations.length || stations.includes(d.path_station)) &&
                                   (!regions.length || regions.includes(d.region)) &&
                                   (!combos.length || combos.includes(bedbathKey(d))) &&
                                   (!sources.length || sources.includes(d.source)) &&
-                                  (!safety.length || safety.includes(d.area_tier)) &&
+                                  (!tiers.length || tiers.includes(d.area_tier)) &&
                                   (d.legit_score ?? 0) >= tmin && (d.fit_score ?? 0) >= mmin);
   const shown = others.filter(d => (d.price ?? 0) >= lo && (d.price ?? 0) <= hi);
   const ids = new Set(shown.map(d => d.id));
@@ -312,14 +288,13 @@ function apply() {
   const allRegions = checklistSummary("region", regions, "", "") === "";
   bind("station-summary", checklistSummary("station", stations, "All stations", "stations"));
   bind("region-summary", checklistSummary("region", regions, "All neighborhoods", "neighborhoods"));
-  const safeBoxes = [...form.querySelectorAll('[name="safety"]')];
-  const allSafety = !safety.length || safety.length === safeBoxes.length;
-  bind("safety-summary", allSafety ? "Any safety" : safety.map(s => SAFETY[s]?.label || s).join(" + "));
+  bind("tier-summary", !tiers.length ? "All areas" : tiers.length === 1 ? SAFETY[tiers[0]].label : `${tiers.length} levels`);
   bind("score-summary", tmin || mmin ? [tmin && `Trust ${tmin}+`, mmin && `Match ${mmin}+`].filter(Boolean).join(" · ") : "Any score");
   bind("tmin-value", tmin ? `${tmin}+` : "Any");
   bind("mmin-value", mmin ? `${mmin}+` : "Any");
   form.toggleAttribute("data-active", !allStations || !allRegions || !isDefault || lo > 0 || hi < top ||
-                                      !allSafety || tmin > 0 || mmin > 0);
+                                      tiers.length > 0 || tmin > 0 || mmin > 0);
+  paintTierPick();
   saveFilters();
   bind("count", `Showing ${shown.length} listing${shown.length === 1 ? "" : "s"}`);
 }
@@ -348,17 +323,25 @@ function initFilters(rows) {
   // "Clear filters" clears everything, including Beds/Baths (every combination, 1-beds too).
   // Only a first visit starts at the "2+ beds" default.
   form.addEventListener("reset", () => setTimeout(() => {
-    form.querySelectorAll('[name="bedbath"], [name="source"], [name="safety"], [name="station"], [name="region"]')
+    form.querySelectorAll('[name="bedbath"], [name="source"], [name="station"], [name="region"], [name="tier"]')
       .forEach(b => { b.checked = true; });
     apply();
   }));
   buildChecklist("source", uniq("source"), v => SITE_NAMES[v] || v);
+  buildChecklist("tier", TIERS, t => SAFETY[t].label);
+  form.querySelectorAll('[name="tier"]').forEach(b => b.after(   // the map's colour beside each level
+    Object.assign(document.createElement("i"), { className: `map-legend__swatch map-legend__swatch--${b.value}` })));
   restoreFilters();
+  const stack = () => form.toggleAttribute("data-stacked",
+    form.closest(".browse") ? SIDEBAR.matches : !!form.closest(".map-filters") && !PHONE.matches);
+  stack();
+  SIDEBAR.addEventListener("change", stack);
+  PHONE.addEventListener("change", stack);
   // Desktop main page: the filters sit in a left sidebar, each a row that opens in place,
   // so a click on its toggle expands it instead of opening the phone popover.
   form.addEventListener("click", e => {
     const t = e.target.closest(".filter__control[popovertarget]");
-    if (!t || !SIDEBAR.matches || !form.closest(".browse")) return;
+    if (!t || !form.hasAttribute("data-stacked")) return;
     e.preventDefault();
     const f = t.closest(".filter");
     t.setAttribute("aria-expanded", String(f.toggleAttribute("data-open")));
@@ -369,7 +352,7 @@ function initFilters(rows) {
 // Checklists save what the viewer CHANGED from the default (ticked or unticked), so an
 // option that appears later (a new source, a new bed/bath combo) starts at its default.
 const FILTER_KEY = "registry.filters.v3";   // v3: checklists store changes from the default
-const CHECKLISTS = ["bedbath", "source", "safety", "station", "region"];
+const CHECKLISTS = ["bedbath", "source", "station", "region", "tier"];
 const SIDEBAR = matchMedia("(min-width: 1100px)");   // = the sidebar breakpoint in styles.css
 function saveFilters() {
   const data = Object.fromEntries(new FormData(form));
@@ -477,6 +460,95 @@ async function baseStyle() {
   return style;
 }
 
+// Area safety overlay (user 2026-12-02): each region (Jersey City's official neighborhoods,
+// at Census block-group level, plus Hoboken / Weehawken / Union City / West New York) tinted and outlined by its
+// consensus rating (regions/jersey_city_safety.yaml -> safety-areas.geojson, clipped to the
+// shoreline). Readable at a glance but not overwhelming: a light tint over the buildings, a
+// solid border, beneath road labels and pins. No hover card (user 2026-12-02).
+// A tapped pin: fit the map to the whole neighborhood the unit is in (every piece of the safety
+// map's region with that name), leaving room for the card; falls back to the pin itself.
+let hoods = [];   // [{ key, bbox, rings }] from safety-areas.geojson
+function inRing(x, y, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function focusHood(d, pad) {
+  const hit = hoods.find(h => d.lng >= h.bbox[0] && d.lng <= h.bbox[2] && d.lat >= h.bbox[1] && d.lat <= h.bbox[3] &&
+                              h.rings.some(poly => inRing(d.lng, d.lat, poly[0]) && !poly.slice(1).some(r => inRing(d.lng, d.lat, r))));
+  const pieces = hit ? hoods.filter(h => h.key === hit.key) : [];
+  if (!pieces.length) { map.easeTo({ center: [d.lng, d.lat], padding: pad }); return; }
+  const b = new maplibregl.LngLatBounds();
+  pieces.forEach(h => { b.extend([h.bbox[0], h.bbox[1]]); b.extend([h.bbox[2], h.bbox[3]]); });
+  b.extend([d.lng, d.lat]);
+  const m = 40;   // breathing room around the neighborhood
+  map.fitBounds(b, { padding: { top: pad.top + 60, bottom: pad.bottom + m, left: pad.left + m, right: pad.right + m },
+                     maxZoom: 16, duration: 700 });
+}
+
+const TIER_COLOR = { ok: "#2f9e5a", mostly: "#9cb52c", caution: "#e0892b", avoid: "#d4453b" };
+async function addSafetyAreas() {
+  const data = await fetch("/safety-areas.geojson").then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!data) return;
+  map.addSource("safety", { type: "geojson", data });
+  hoods = data.features.filter(f => f.properties.kind === "region").map(f => {
+    const rings = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+    const xs = rings.flatMap(p => p[0].map(c => c[0])), ys = rings.flatMap(p => p[0].map(c => c[1]));
+    return { key: `${f.properties.area}/${f.properties.name}`, rings,
+             bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+  });
+  const below = map.getStyle().layers.find(l => l.type === "symbol")?.id;   // under every label
+  const color = ["match", ["get", "tier"], "ok", TIER_COLOR.ok, "mostly", TIER_COLOR.mostly, "caution", TIER_COLOR.caution, TIER_COLOR.avoid];
+  const region = ["==", ["get", "kind"], "region"];
+  map.addLayer({ id: "safety-fill", type: "fill", source: "safety", filter: region,
+    paint: { "fill-color": color, "fill-opacity": 0.2 } }, below);
+  map.addLayer({ id: "safety-seams", type: "line", source: "safety", filter: region,   // between same-rated neighborhoods
+    layout: { "line-join": "round" },
+    paint: { "line-color": color, "line-opacity": 0.35, "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 15, 1] } }, below);
+  map.addLayer({ id: "safety-line", type: "line", source: "safety", filter: ["==", ["get", "kind"], "tier"],   // where the rating changes
+    layout: { "line-join": "round" },
+    paint: { "line-color": color, "line-opacity": 0.95, "line-width": ["interpolate", ["linear"], ["zoom"], 11, 1.5, 15, 3] } }, below);
+  // legend, top right: each colour is a toggle (multi-select); ticked ones show only the units
+  // in those areas and keep their regions bright on the map (none ticked = everything)
+  const legend = Object.assign(document.createElement("div"), { className: "map-legend" });
+  legend.setAttribute("role", "group");
+  legend.setAttribute("aria-label", "Show units by area safety (choose any)");
+  for (const t of ["ok", "mostly", "caution", "avoid"]) {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "map-legend__item" });
+    b.dataset.tier = t;
+    b.setAttribute("aria-pressed", "false");
+    b.append(Object.assign(document.createElement("i"), { className: `map-legend__swatch map-legend__swatch--${t}` }), SAFETY[t].label);
+    b.addEventListener("click", () => {   // toggle this level; the Safety filter's checkboxes follow
+      const pick = new Set(pickedTiers());
+      pick.has(t) ? pick.delete(t) : pick.add(t);
+      form.querySelectorAll('[name="tier"]').forEach(x => { x.checked = !pick.size || pick.has(x.value); });
+      apply();
+    });
+    legend.append(b);
+  }
+  map.getContainer().append(legend);
+  paintTierPick();
+}
+
+// Safety levels picked in the filter ([] = all: every box ticked, or none).
+function pickedTiers() {
+  const on = [...form.querySelectorAll('[name="tier"]:checked')].map(b => b.value);
+  return on.length === TIERS.length ? [] : on;
+}
+// The legend mirrors them: picked buttons pressed, unpicked regions faded.
+function paintTierPick() {
+  const pick = pickedTiers();
+  document.querySelectorAll(".map-legend__item").forEach(b => b.setAttribute("aria-pressed", pick.includes(b.dataset.tier)));
+  if (!map?.getLayer("safety-fill")) return;
+  const on = (bright, dim) => pick.length ? ["case", ["in", ["get", "tier"], ["literal", pick]], bright, dim] : bright;
+  map.setPaintProperty("safety-fill", "fill-opacity", on(0.2, 0.05));
+  map.setPaintProperty("safety-seams", "line-opacity", on(0.35, 0.1));
+  map.setPaintProperty("safety-line", "line-opacity", on(0.95, 0.25));
+}
+
 async function initMap(rows) {
   const gold = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#c9a45c";
   const navy = getComputedStyle(document.documentElement).getPropertyValue("--paper").trim() || "#101c2e";
@@ -492,6 +564,7 @@ async function initMap(rows) {
     const icon = Object.assign(new Image(64, 84), { src: "/icons/map-pin.svg" });
     await icon.decode();
     map.addImage("pin", icon, { pixelRatio: 1 });
+    await addSafetyAreas();
     map.addSource("listings", { type: "geojson", cluster: true, clusterRadius: 50, clusterMaxZoom: 15,
       data: asFeatures(placed) });
     map.addLayer({ id: "cluster-halo", type: "circle", source: "listings", filter: ["has", "point_count"],
@@ -511,11 +584,12 @@ async function initMap(rows) {
       const z = await map.getSource("listings").getClusterExpansionZoom(f.properties.cluster_id);
       map.easeTo({ center: f.geometry.coordinates, zoom: z });
     });
-    map.on("click", "pins", e => openDetail(byId.get(e.features[0].properties.id)));
-    map.on("click", "pin-selected", e => openDetail(byId.get(e.features[0].properties.id)));
-    map.on("click", e => {   // empty map closes the card
-      if (detail.open && !map.queryRenderedFeatures(e.point, { layers: ["pins", "pin-selected", "clusters"] }).length)
-        detail.close();
+    map.on("click", "pins", e => pickPin(byId.get(e.features[0].properties.id)));
+    map.on("click", "pin-selected", e => pickPin(byId.get(e.features[0].properties.id)));
+    map.on("click", e => {   // empty map closes the card (and the phone's short card)
+      if (map.queryRenderedFeatures(e.point, { layers: ["pins", "pin-selected", "clusters"] }).length) return;
+      if (detail.open) detail.close();
+      hidePeek();
     });
     for (const l of ["clusters", "pins", "pin-selected"]) {
       map.on("mouseenter", l, () => { map.getCanvas().style.cursor = "pointer"; });
@@ -546,7 +620,71 @@ async function initMap(rows) {
   });
   initFilters(rows);
   apply();
+  wireMapFilters();
+  wirePeek();
 }
+
+// Phones: a tapped pin first shows the short card (price, address + safety, PATH); a tap on
+// it or a swipe up opens the full card. Wider screens (or a card already open) go straight there.
+const peek = $(".map-peek");
+let peeked = null;
+function pickPin(d) {
+  if (!PHONE.matches || detail.open) { hidePeek(); openDetail(d, true, true); return; }
+  peeked = d;
+  fillSlots(peek, d);
+  peek.hidden = false;
+  map.setFilter("pin-selected", ["==", ["get", "id"], d.id]);
+  const r = peek.getBoundingClientRect(), m = map.getContainer().getBoundingClientRect();
+  focusHood(d, { bottom: m.bottom - r.top, top: 0, left: 0, right: 0 });
+}
+function hidePeek() {
+  if (!peek || peek.hidden) return;
+  peek.hidden = true; peeked = null;
+  if (!detail.open && map?.getLayer("pin-selected")) map.setFilter("pin-selected", ["==", ["get", "id"], ""]);
+}
+function wirePeek() {
+  if (!peek) return;
+  const full = () => { const d = peeked; hidePeek(); if (d) openDetail(d, true, true); };
+  let y0 = null;
+  peek.addEventListener("pointerdown", e => { y0 = e.clientY; peek.setPointerCapture(e.pointerId); });   // keep the swipe's end
+  peek.addEventListener("pointerup", e => {   // swipe up (40px+) opens the full card
+    if (y0 != null && y0 - e.clientY > 40) { y0 = null; full(); }
+  });
+  peek.addEventListener("click", e => {
+    if (e.target.closest(".directions-link")) return;   // Directions opens Google Maps
+    e.preventDefault();
+    full();
+  });
+  addEventListener("keydown", e => { if (e.key === "Escape") hidePeek(); });
+}
+
+// Map filters sit behind the top-left "Filters" button. Wider screens: a floating vertical list
+// (like the home page's sidebar), applied live. Phones: a panel over the whole map whose changes
+// show after "Apply filters"; its close button puts back what was there.
+function wireMapFilters() {
+  const panel = $(".map-filters"), btn = $(".map-filters__open");
+  if (!btn) return;
+  let saved = null;
+  const snapshot = () => [...form.elements].filter(el => el.name).map(el => [el, el.type === "checkbox" ? el.checked : el.value]);
+  const close = () => { panel.removeAttribute("data-open"); btn.setAttribute("aria-expanded", "false"); };
+  btn.addEventListener("click", () => {
+    if (panel.hasAttribute("data-open")) { close(); return; }
+    saved = snapshot();
+    panel.setAttribute("data-open", ""); btn.setAttribute("aria-expanded", "true");
+  });
+  panel.addEventListener("click", e => {
+    const a = e.target.closest("[data-action]")?.dataset.action;
+    if (a === "filters-apply") { close(); apply(); }
+    if (a === "filters-close") {
+      if (PHONE.matches) for (const [el, v] of saved || []) el.type === "checkbox" ? el.checked = v : el.value = v;
+      close(); apply();
+    }
+  });
+}
+
+// The navbar's real height (one line on desktop, two on phones) for the map page's floating cards.
+const navbar = $(".navbar");
+if (navbar) new ResizeObserver(() => document.documentElement.style.setProperty("--nav-h", `${navbar.offsetHeight}px`)).observe(navbar);
 
 async function load() {
   try {

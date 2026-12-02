@@ -100,33 +100,23 @@ areas:
   - { name: "Jersey City",        group: "jersey_city_other", match: ["jersey city"] }
 
 # --- area model: OFFICIAL crime data (rebuilt 2026-11-27; see scripts/geo.py) --------
-# Built by `py tools/build_crime_model.py` into regions/jersey_city_crime.json from:
-#   * JCPD JC IMPACT portal (impact.jcnj.org): 2026 YTD incidents, block-level coords
-#   * Jersey City open data: official neighborhood polygons (53 nbhds in 6 areas) and
-#     2020 census tracts (population)
-#   * US Census TIGERweb: Hudson County town boundaries (Hoboken, Weehawken, ...)
-#   * FBI Crime Data Explorer 2024 (Table 8): town-level rates outside Jersey City
-# Tier (user 2026-11-30; SF anchor: Richmond = Safe, Mission = Caution, Tenderloin = Avoid,
-# scaled to JCPD counts). Inside Jersey City each listing is rated from the JCPD incidents
-# around it in the model period (current year so far). "Gunfire" = homicide, shooting hit,
-# shots fired; "violent" = robbery, rape, aggravated assault. Near = 0.25 mi, far = 0.5 mi.
-#   safe (tier 'ok'): no gunfire near, at most 1 far, at most 8 violent near
-#   avoid ("don't stay there"): any gunfire near, or 40+ violent near; kept on the dashboard
-#     with an Avoid box, EXCEPT absolute avoid (3+ gunfire near, or 80+ violent near), which
-#     is purged (geo.classify -> unsafe=True)
-#   caution ("be a little alert"): everything else
-# The official areas in the model's `caution_floor_areas` are never rated better than caution.
-# Outside Jersey City there is no block-level data: `towns` sets the tier per town.
-# Refresh the data a few times a year (re-run scripts/area/build_crime_model.py, then sync).
+# Safety (user 2026-12-02): 4 steps - Safe (ok) / Mostly safe / Caution / Avoid - rated by
+# common consensus (residents, forums, guides) per official JC neighborhood, at Census
+# block-group granularity: a block group can only go DOWN from its neighborhood's rating, via a
+# named pocket or a JCPD gunfire cluster (3+ incidents with someone shot -> Avoid; 2 -> one step).
+# Other towns rated whole. Ratings: regions/jersey_city_safety.yaml; build with
+# scripts/area/build_safety_map.py, then sync + deploy. Listings show no badge and the dashboard
+# has no Safety filter except the map legend's toggles; nothing is purged for area.
+safety_areas:
+  file: regions/jersey_city_safety.yaml        # consensus ratings, pockets, hotspot rule (edit this)
+  areas: regions/jersey_city_safety_areas.json # built from it by scripts/area/build_safety_map.py
+# The boundaries (JC neighborhood polygons + Hudson County towns) still come from the
+# crime-model file built by scripts/area/build_crime_model.py (JC open data + Census TIGER).
 crime_model:
   file: regions/jersey_city_crime.json
-  match_factor: { ok: 1.0, caution: 0.85, avoid: 0.35 }
-  near_mi: 0.25
-  far_mi: 0.5
-  safe:     { gunfire_near_max: 0, gunfire_far_max: 1, violent_near_max: 8 }   # 8 (was 2, user 2026-11-30): lets the Newport waterfront in
-  avoid:    { gunfire_near_min: 1, violent_near_min: 40 }
-  absolute: { gunfire_near_min: 3, violent_near_min: 80 }
-  towns: { Hoboken: ok, Weehawken: ok, Union City: caution, West New York: caution }
+  # Match is the UNIT only (user 2026-12-02): area safety is its own tag on each listing, so it
+  # no longer discounts Match. Every factor is 1.0.
+  match_factor: { ok: 1.0, mostly: 1.0, caution: 1.0, avoid: 1.0 }
   town_default: caution
 # Nearby amenities (the detail card's "Nearby" section): grocery / gym / coffee /
 # restaurants / laundromat within ~10 min walk, from OpenStreetMap. Built by
@@ -135,10 +125,9 @@ amenities:
   file: regions/jersey_city_pois.json
 
 # After-every-run Telegram message (user 2026-12-01; scripts/publish/notify.py --best): this
-# run's new whole units with 2+ bed / 2+ bath under max_price in a good area = Safe, or Caution
-# with the Safe gunfire rule (none within 1/4 mi, <= safe.gunfire_far_max within 1/2 mi) and a
-# Safe block within near_safe_miles (Heights edge by Hoboken, Downtown by Newport, ...).
-# Nothing under max_price -> the message says so and lists up to 3 good-area ones above it.
+# run's new whole units with 2+ bed / 2+ bath under max_price in a good area = a Safe region, or
+# a Caution region within near_safe_miles of a Safe region (Avoid excluded), nearest PATH on the
+# coastline side. Nothing under max_price -> no message.
 best_message:
   min_beds: 2
   min_baths: 2

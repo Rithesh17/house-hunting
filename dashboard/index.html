@@ -12,8 +12,8 @@
 <body data-page="list">
   <nav class="navbar" aria-label="Site">
     <a class="navbar__brand" href="/" aria-current="page">The Property Registry</a>
-    <a class="navbar__link" href="/map/">Map</a>
-    <a class="navbar__link" href="/neighborhood/">Neighborhoods</a>
+    <a class="navbar__link" href="/map/"><span class="navbar__icon navbar__icon--map" aria-hidden="true"></span><span class="navbar__text">Map</span></a>
+    <a class="navbar__link" href="/neighborhood/"><span class="navbar__icon navbar__icon--docs" aria-hidden="true"></span><span class="navbar__text">Neighborhoods</span></a>
   </nav>
   <main class="page">
     <header class="masthead">
@@ -71,16 +71,6 @@
                   aria-describedby="source-label"><output data-bind="source-summary">All sources</output></button>
           <fieldset class="bedbath__menu srcfilter__menu" id="source-menu" popover aria-label="Sources (choose any)" data-options="source"></fieldset>
         </div>
-        <div class="filter safefilter">
-          <span class="filter__label" id="safety-label">Safety</span>
-          <button type="button" class="filter__control safefilter__toggle" popovertarget="safety-menu"
-                  aria-describedby="safety-label"><output data-bind="safety-summary">Any safety</output></button>
-          <fieldset class="bedbath__menu safefilter__menu" id="safety-menu" popover aria-label="Safety (choose any)">
-            <label class="bedbath__option"><input type="checkbox" name="safety" value="ok" checked />Safe</label>
-            <label class="bedbath__option"><input type="checkbox" name="safety" value="caution" checked />Caution</label>
-            <label class="bedbath__option"><input type="checkbox" name="safety" value="avoid" checked />Avoid</label>
-          </fieldset>
-        </div>
         <div class="filter scorefilter">
           <span class="filter__label" id="score-label">Trust / Match</span>
           <button type="button" class="filter__control scorefilter__toggle" popovertarget="score-panel"
@@ -91,6 +81,12 @@
             <div class="scorefilter__row"><span class="filter__label">Min Match</span><output data-bind="mmin-value">Any</output></div>
             <input class="scorefilter__range" type="range" name="mmin" min="0" max="100" step="5" value="0" aria-label="Minimum Match" />
           </div>
+        </div>
+        <div class="filter tierfilter">
+          <span class="filter__label" id="tier-label">Safety</span>
+          <button type="button" class="filter__control tierfilter__toggle" popovertarget="tier-menu"
+                  aria-describedby="tier-label"><output data-bind="tier-summary">All areas</output></button>
+          <fieldset class="bedbath__menu tierfilter__menu" id="tier-menu" popover aria-label="Area safety (choose any)" data-options="tier"></fieldset>
         </div>
         <button type="reset" class="filters__reset filters__reset--inline" aria-label="Clear filters" title="Clear filters"><span class="filters__reset-text">Clear filters</span></button>
       <div class="filter sort">
@@ -136,7 +132,10 @@
           <h2 class="price"><a class="card__link" data-slot="permalink" aria-haspopup="dialog"><span data-slot="price"></span><span class="price__per">/mo</span></a></h2>
           <span class="beds"><span data-slot="bedrooms"></span> bd / <span data-slot="bathrooms"></span> ba</span>
         </div>
-        <p class="card__addr" data-slot="short_address"></p>
+        <div class="card__addrline">
+          <p class="card__addr" data-slot="short_address"></p>
+          <span class="safety-tag" data-slot="area_tier"></span>
+        </div>
         <div class="card__pathline">
           <p class="path-info" data-slot="path"><img class="path-info__logo" src="/icons/Path_logo.png" alt="PATH" width="200" height="106" /><span class="path-info__text"><span class="path-info__near">Next to </span><span data-slot="path_station"></span><span class="path-info__far"> <span data-slot="path_miles"></span> mi</span></span></p>
           <a class="directions-link" data-slot="walk_url" target="_blank" rel="noopener">Directions<span class="directions-link__icon" aria-hidden="true"></span></a>

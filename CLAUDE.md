@@ -10,10 +10,21 @@ The search region is a **profile**: `regions/<slug>.yaml`, selected by
 `config.yaml` → `active_region` (or `$HH_REGION` for one run). **Active default:
 `jersey_city`** (set 2026-11-25; fresh start — both DBs cleared): Newport / Downtown JC,
 the Heights, Journal Square, Hoboken, Weehawken, Union City, West New York. Safety is rated per
-BLOCK from JCPD incidents (user 2026-11-30; rules in `regions/jersey_city.yaml` crime_model): Safe =
-no gunfire within ¼ mi, ≤1 within ½ mi, ≤8 robberies/assaults within ¼ mi; Avoid = any gunfire within
-¼ mi or 40+ robberies/assaults (kept, badged); absolute avoid = 3+ gunfire or 80+ (purged); Caution
-= the rest; Hoboken/Weehawken Safe, Union City/WNY Caution as towns. Current user
+AREA (user 2026-12-02; replaced the JCPD block counts) on 4 steps — Safe / Mostly safe / Caution /
+Avoid. Each official JC neighborhood gets a consensus rating (residents, forums, guides; strict on Avoid,
+lenient on Safe) in `regions/jersey_city_safety.yaml`; the map is built at Census block-group level and a
+block group can only go DOWN — a named pocket (Tonnelle Ave motel strip) or a JCPD gunfire cluster
+(3+ incidents with someone shot → Avoid; 2 → one step). Other towns rated whole. Build with
+`py scripts/area/build_safety_map.py` → `regions/jersey_city_safety_areas.json` (geo.classify) +
+`dashboard/safety-areas.geojson` (map). A unit takes its area's tier; nothing is purged for area.
+Dashboard: each listing carries a coloured tag of its map area's tier (card: right end of the address
+line; detail: beside the neighborhood; user 2026-12-02); a Safety checklist filter (next to Trust/Match),
+NO hover text — the map legend (top right) is one block of 4 toggle rows driving that same checklist.
+Map: filters sit behind a top-left "Filters" button (desktop: floating vertical list, live; phones:
+full-screen panel with Reset / Apply); on phones a pin tap shows a short card (tap / swipe up = full card);
+a pin tap fits the map to the pin's whole neighborhood.
+**Match ignores area for this profile** (user 2026-12-02: match_factor all 1.0 — Match = the unit only;
+safety is its own tag). Current user
 focus (2026-11-27): **whole 2BR/2BA only, ≤ $4,200** (≤ $5,000 only if exceptional),
 **≤ 0.8 mile (straight line) from a Manhattan-bound PATH station**, posted/updated **≤ 30 days** on every
 source; each listing's `area` = its nearest PATH station (display label only — the
@@ -346,7 +357,7 @@ This is the full cycle. Run it end to end:
 6. **Telegram — after EVERY run (user, 2026-12-01): `py scripts/publish/notify.py --best`.** One
    message with this run's new whole units (first seen since the run's `last_pull_<region>`
    watermark) that are **2+ bed / 2+ bath, under $3,800, in a good area** — Safe, or **Near Safe =
-   the unit is CLOSE TO a Safe area** (a Safe block within 0.25 mi; Heights edge by Hoboken, Downtown
+   the unit is CLOSE TO a Safe area** (a Safe region within 0.25 mi; Heights edge by Hoboken, Downtown
    by Newport). User 2026-12-01: proximity, NOT "its own block is almost Safe" — the unit's own block
    counts don't matter, only Avoid blocks are excluded), and **on the coastline side** — nearest Midtown PATH is Hoboken, Newport or
    Grove Street (user 2026-12-01: deeper Journal Square isn't appealing). **If none is under $3,800, NO message is

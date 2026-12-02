@@ -1,5 +1,5 @@
 """Rewrite the location part of every kept listing's `match_reason` from the current
-crime model, so the "Low Match" note always agrees with the area tier sync will publish.
+area ratings, so the "Low Match" note always agrees with the area tier sync will publish.
 
 The subagent's fit_score rates the UNIT only; geo.display_match() folds the area tier in
 at sync time. Whenever that displayed Match is below 80 the dashboard shows match_reason,
@@ -19,29 +19,15 @@ LEGACY = re.compile(r"violent incidents|discount", re.I)   # old mild-model word
 
 
 def location_sentence(info, factor):
+    """One sentence on the region's consensus rating (user 2026-12-02: areas are rated by
+    what residents and guides say, shown on the map; regions/jersey_city_safety.yaml)."""
     tier = info["area_tier"]
-    if tier == "ok":
+    if tier == "ok" or factor >= 1:   # JC (user 2026-12-02): area no longer touches Match
         return ""
     cut = round((1 - factor) * 100)
-    m = geo._crime_model()
-    area = info.get("area_name") or "this area"
-    yr = m["period"]["to"][:4]
-    if info.get("town_rule") or "gunfire_near" not in info:   # outside Jersey City: town rule
-        return f"Location: {area} has no block-level crime data and is rated Caution as a town, so Match is cut {cut}%."
-    g, gf, v = info["gunfire_near"], info["gunfire_far"], info["violent_near"]
-    if tier == "avoid":
-        why = (f"{g} gunfire incident{'s' * (g != 1)} within a quarter mile" if g
-               else f"{v} robberies and assaults within a quarter mile")
-        return f"Location: Avoid block, {why} in {yr} (JCPD), so Match is cut {cut}%."
-    if info.get("floored"):
-        return (f"Location: it's in {area}, where violent crime per resident runs more than {m['floor_ratio']:g}x the city "
-                f"average, so it's rated Caution and Match is cut {cut}%.")
-    bits = []
-    if v:
-        bits.append(f"{v} robber{'ies' if v != 1 else 'y'} or assault{'s' * (v != 1)} within a quarter mile")
-    if gf:
-        bits.append(f"{gf} gunfire incident{'s' * (gf != 1)} within half a mile")
-    return f"Location: Caution block, {' and '.join(bits)} in {yr} (JCPD), so Match is cut {cut}%."
+    where = info.get("region") or info.get("area_name") or "this area"
+    label = {"avoid": "an Avoid area", "caution": "a Caution area", "mostly": "a Mostly safe area"}.get(tier, "a Caution area")
+    return f"Location: {where} is {label} by local consensus (see the map), so Match is cut {cut}%."
 
 
 def main():

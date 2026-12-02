@@ -268,8 +268,8 @@ page = f"""<!doctype html>
 <body data-page="article">
   <nav class="navbar" aria-label="Site">
     <a class="navbar__brand" href="/">The Property Registry</a>
-    <a class="navbar__link" href="/map/">Map</a>
-    <a class="navbar__link" href="/neighborhood/" aria-current="page">Neighborhoods</a>
+    <a class="navbar__link" href="/map/"><span class="navbar__icon navbar__icon--map" aria-hidden="true"></span><span class="navbar__text">Map</span></a>
+    <a class="navbar__link" href="/neighborhood/" aria-current="page"><span class="navbar__icon navbar__icon--docs" aria-hidden="true"></span><span class="navbar__text">Neighborhoods</span></a>
   </nav>
   <div class="article-layout">
   <nav class="toc" aria-label="Contents">

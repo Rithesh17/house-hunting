@@ -28,6 +28,8 @@ from __future__ import annotations
 
 import _paths  # noqa: F401  (puts scripts/<group>/ folders on sys.path)
 import json
+
+import yaml
 from pathlib import Path
 
 import math
@@ -238,66 +240,55 @@ def incident_counts(lat, lng) -> dict:
     return c
 
 
+_SAFETY = None
+
+
+def safety_areas() -> list:
+    """Rated areas (user 2026-12-02): [(shape-like geometry dict, properties)] from the
+    profile's `safety_areas.areas` file, built by scripts/area/build_safety_map.py
+    (Census block groups rated by consensus, pushed down by named pockets / gunfire clusters;
+    other towns whole). Tiers: ok / mostly / caution / avoid."""
+    global _SAFETY
+    if _SAFETY is None:
+        cfg = common.cached_config()["region"].get("safety_areas") or {}
+        path = Path(__file__).resolve().parents[2] / cfg["areas"] if cfg.get("areas") else None
+        feats = json.loads(path.read_text(encoding="utf-8"))["features"] if path and path.exists() else []
+        _SAFETY = [(f["geometry"], f["properties"],
+                    _bbox(f["geometry"])) for f in feats]
+    return _SAFETY
+
+
+def _bbox(geom):
+    polys = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
+    xs = [p[0] for poly in polys for p in poly[0]]; ys = [p[1] for poly in polys for p in poly[0]]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
 def _crime_tier(lat, lng, m) -> dict:
-    """Safe ('ok') / caution / avoid from the incidents around the block (rules in the
-    profile's crime_model: safe / avoid / absolute). `unsafe` = absolute avoid: the only
-    tier that is purged; plain avoid stays on the dashboard with an Avoid box."""
-    cfg = m["cfg"]
+    """Safe ('ok') / 'mostly' / caution / avoid = the rating of the area the unit sits in
+    (see safety_areas). Nothing is 'unsafe' (purged): Avoid stays."""
+    for geom, p, (x0, y0, x1, y1) in safety_areas():
+        if x0 <= lng <= x1 and y0 <= lat <= y1 and _in_geom(lng, lat, geom):
+            return {"area_tier": p["tier"], "area_name": p.get("area"), "region": p.get("name"),
+                    "area_note_text": p.get("note"), "unsafe": False}
     place = neighborhood(lat, lng)
     if not place:
         return {"area_tier": "ok", "area_name": common.cached_config()["region"].get("label"), "unsafe": False}
-    if place["town"] != "Jersey City":   # no block-level data: town rule from the profile
-        tier = (cfg.get("towns") or {}).get(place["town"], cfg.get("town_default", "caution"))
-        return {"area_tier": tier, "area_name": place["area"], "unsafe": False, "town_rule": True}
-    c = incident_counts(lat, lng)
-    ab, av, sf = cfg["absolute"], cfg["avoid"], cfg["safe"]
-    absolute = c["gunfire_near"] >= ab["gunfire_near_min"] or c["violent_near"] >= ab["violent_near_min"]
-    if absolute or c["gunfire_near"] >= av["gunfire_near_min"] or c["violent_near"] >= av["violent_near_min"]:
-        tier = "avoid"
-    elif (c["gunfire_near"] <= sf["gunfire_near_max"] and c["gunfire_far"] <= sf["gunfire_far_max"]
-          and c["violent_near"] <= sf["violent_near_max"]):
-        tier = "ok"
-    else:
-        tier = "caution"
-    floored = tier == "ok" and place["area"] in m.get("caution_floor_areas", [])
-    if floored:
-        tier = "caution"   # high-crime official area: never better than caution
-    return {"area_tier": tier, "area_name": place["area"], "unsafe": absolute, "floored": floored, **c}
+    return {"area_tier": m["cfg"].get("town_default", "caution"), "area_name": place["area"],
+            "region": place["name"], "unsafe": False}
 
 
 def area_note(info: dict) -> str | None:
-    """The detail view's safety box hover: what the rating is based on, one line per
-    newline. The LAST line is the data source (the dashboard shows it in small text)."""
-    m = _crime_model()
-    if not m or not info:
+    """What people say about the unit's region (published as area_note; the map's hover
+    shows the same note per region)."""
+    if not info or not info.get("area_note_text"):
         return None
-    yr = m["period"]["to"][:4]
-    if info.get("town_rule"):
-        r = (m.get("town_rates_2024") or {}).get(info.get("area_name"), {})
-        jc = (m.get("town_rates_2024") or {}).get("Jersey City", {})
-        if r.get("violent_per_100k") and jc.get("violent_per_100k"):
-            return (f"{info['area_name']} publishes no block-level data.\nTown-wide, its violent crime rate is "
-                    f"{r['violent_per_100k'] / jc['violent_per_100k']:.1f}x Jersey City's.\n"
-                    f"Data from the FBI Crime Data Explorer, 2024")
-        return f"{info.get('area_name')} publishes no block-level data; rated from the town as a whole.\nFBI 2024"
-    if "gunfire_near" not in info:
-        return None
-    # the counts themselves go out as area_counts (a table in the hover); the note keeps
-    # only the extra context and the source line
-    lines = []
-    if info.get("floored"):
-        lines.append(f"{info['area_name']} as a whole has a high violent-crime rate, so it is rated Caution at best.")
-    lines.append(f"Data gathered from the Jersey City Police Department in {yr} so far")
-    return "\n".join(lines)
+    return f"{info['area_note_text']}" + chr(10) + f"Based on what residents and neighborhood guides say about {info.get('region') or info.get('area_name')}"
 
 
 def area_counts(info: dict) -> dict | None:
-    """Gunfire and assault/robbery counts around a Jersey City block, for the hover's
-    table: {"quarter": [gunfire, violent], "half": [gunfire, violent]}. None outside JC."""
-    if not info or "gunfire_near" not in info:
-        return None
-    return {"quarter": [info["gunfire_near"], info["violent_near"]],
-            "half": [info["gunfire_far"], info.get("violent_far", 0)]}
+    """Retired with the incident-count rating (2026-12-02); the hover shows no table."""
+    return None
 
 
 def nearest_midtown_path(lat, lng) -> tuple[str | None, float | None]:
@@ -376,14 +367,14 @@ def near_safe(lat, lng, miles: float = 0.25) -> bool:
             plat, plng = lat + dlat * math.cos(a), lng + dlng * math.sin(a)
             if not neighborhood(plat, plng):
                 continue
-            if classify(plat, plng)["area_tier"] == "ok":
+            if classify(plat, plng)["area_tier"] in ("ok", "mostly"):
                 return True
     return False
 
 
 # Area-aware MATCH multipliers: 'avoid' reads as a low match (≤30); 'caution' is
 # clearly discounted (okay, not prime); 'ok' is full.
-MATCH_FACTOR = {"avoid": 0.3, "caution": 0.7, "ok": 1.0}
+MATCH_FACTOR = {"avoid": 0.3, "caution": 0.7, "mostly": 0.95, "ok": 1.0}
 AVOID_MATCH_FACTOR = MATCH_FACTOR["avoid"]  # back-compat alias
 
 

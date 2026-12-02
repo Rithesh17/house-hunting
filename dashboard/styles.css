@@ -208,6 +208,8 @@ button, input, select, output { font: inherit; color: inherit; }
 .card__body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .card__priceline { align-self: stretch; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .card__addr { margin: 0; color: var(--muted); font-size: .9rem; }
+.card__addrline { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card__addrline .safety-tag { flex: none; }
 .card__addr:empty { display: none; }
 
 /* listing detail (native <dialog>) -------------------------------------------------- */
@@ -326,15 +328,6 @@ html:has(.detail[open]) { overflow: hidden; }
              color: var(--ink); font-size: .8rem; line-height: 1.4; letter-spacing: 0; text-transform: none;
              box-shadow: 0 4px 14px rgb(0 0 0 / .45); visibility: hidden; opacity: 0; transition: opacity .12s; }
 .info:hover .info__tip, .info:focus-visible .info__tip { visibility: visible; opacity: 1; }
-/* Block safety box beside the neighborhood name: tinted, no border (gold borders mean clickable) */
-.detail__hood { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.safety { display: inline-block; padding: 1px 8px; border-radius: 3px; font-size: .78rem; line-height: 1.5; cursor: help; }
-.safety--ok { background: rgb(84 170 104 / .2); color: #a8dcb2; }
-.safety--caution { background: rgb(214 162 64 / .2); color: #ebc983; }
-.safety--avoid { background: rgb(206 82 70 / .24); color: #f2a79e; }
-.safety:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.safety .info__tip { max-width: min(300px, 100%); }
-.safety:hover .info__tip, .safety:focus-visible .info__tip { visibility: visible; opacity: 1; }
 .info__tip-line { display: block; margin-top: 4px; }
 .info__tip-line:first-of-type { margin-top: 6px; }
 .info__tip-table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: .78rem; }
@@ -414,7 +407,18 @@ html:has(.detail[open]) { overflow: hidden; }
 .navbar__link:hover, .navbar__brand:hover { color: var(--accent); }
 .navbar__link[aria-current="page"] { color: var(--accent); }
 .navbar a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-@media (max-width: 560px) { .navbar { padding: 10px 16px; gap: 16px; } }
+@media (max-width: 560px) { .navbar { padding: 10px 16px; gap: 8px 14px; } }
+.navbar__link { display: inline-flex; align-items: center; }
+.navbar__icon { display: none; width: 22px; height: 22px; background: currentColor;
+                -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+.navbar__icon--map { --icon: url("icons/map.svg"); }
+.navbar__icon--docs { --icon: url("icons/docs.svg"); }
+@media (max-width: 560px) {
+  .navbar__brand { margin-right: auto; }
+  .navbar__link { padding: 4px; }
+  .navbar__icon { display: block; }
+  .navbar__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 
 /* navbar search (search.js): box on the right, top-5 results dropping down under it */
 .search { position: relative; margin-left: auto; width: min(300px, 34vw); }
@@ -457,8 +461,10 @@ html:has(.detail[open]) { overflow: hidden; }
 .detail__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* map page --------------------------------------------------------------------------- */
-[data-page="map"] { overflow: hidden; }
-.map-page { position: relative; height: calc(100dvh - 49px); }
+html:has(> body[data-page="map"]) { height: 100%; overflow: hidden; overscroll-behavior: none; }
+[data-page="map"] { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; overscroll-behavior: none; }
+[data-page="map"] .navbar { flex: none; }
+.map-page { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .map { position: absolute; inset: 0; background: var(--paper); }
 .maplibregl-ctrl-group { background: var(--paper); border: 1px solid var(--rule); }
 .maplibregl-ctrl-group button + button { border-top-color: var(--rule); }
@@ -467,7 +473,7 @@ html:has(.detail[open]) { overflow: hidden; }
 .maplibregl-ctrl-attrib a { color: var(--accent); }
 /* map page: the detail view is a floating card over the map (phone layout inside).
    Desktop: right side, full height. Phones: bottom 60%, map stays visible above. */
-[data-page="map"] .detail { position: fixed; inset: calc(49px + 16px) 16px 16px auto; z-index: 1000; margin: 0;
+[data-page="map"] .detail { position: fixed; inset: calc(var(--nav-h, 49px) + 16px) 16px 16px auto; z-index: 1000; margin: 0;
                             width: min(420px, calc(100vw - 32px)); height: auto; max-height: none; overflow: hidden;
                             padding: 0; border: 1px solid var(--accent); border-radius: 14px;
                             box-shadow: 0 18px 48px rgba(0,0,0,.6), 0 0 0 4px rgba(201,164,92,.08); }
@@ -484,7 +490,7 @@ html:has(.detail[open]) { overflow: hidden; }
 [data-page="map"] .detail__media .tag--right { right: 52px; }
 [data-page="map"] .detail__close-form { top: 10px; right: 10px; }
 @media (max-width: 560px) {
-  [data-page="map"] .detail { inset: auto 12px 12px 12px; width: auto; height: calc((100dvh - 49px) * .6 - 12px); }
+  [data-page="map"] .detail { inset: auto 12px 12px 12px; width: auto; height: calc((100dvh - var(--nav-h, 49px)) * .6 - 12px); }
 }
 
 /* neighborhood article --------------------------------------------------------------- */
@@ -576,37 +582,33 @@ html:has(.detail[open]) { overflow: hidden; }
   [data-page="list"] .detail__grid { -webkit-mask-image: none; mask-image: none; animation: none; }
 }
 
-/* map page: the filters float as a row over the top-left of the map */
-.map-filters { position: absolute; top: 12px; left: 12px; z-index: 600; max-width: calc(100% - 24px);
-               padding: 10px 12px; background: color-mix(in srgb, var(--paper) 92%, transparent);
-               -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
-               border: 1px solid var(--accent); border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,.45); }
-.map-filters .filters { flex-wrap: nowrap; justify-content: flex-start; align-items: center; gap: 8px; padding: 0; }
-.map-filters .filter { min-width: 0; }
-.map-filters .filter__control { padding-block: 6px; font-size: .85rem; }
-/* labels stay for screen readers; the controls' own text ("All stations", ...) names them on screen */
-.map-filters .filter__label:not(.price-filter__field .filter__label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.map-filters .filters__reset { padding: 4px; white-space: nowrap; }
-@media (max-width: 560px) {
-  .map-filters { left: 8px; right: 8px; top: 8px; max-width: none; padding: 8px; }
-  .map-filters .filters { display: flex; overflow-x: auto; scrollbar-width: none; }
-  .map-filters .filter { flex: 0 0 auto; }
-}
-/* MapLibre sets its container to position:relative; keep the map filling the page so the
-   listing-count badge stays over it */
 .map.maplibregl-map { position: absolute; inset: 0; }
 .map-page__status { position: absolute; left: 12px; bottom: 26px; z-index: 500; margin: 0; padding: 4px 10px;
                     background: var(--paper); border: 1px solid var(--accent); border-radius: 3px;
                     color: var(--accent); font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; }
-/* map filters: no outer box, just the controls floating over the map */
-.map-filters { padding: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; box-shadow: none; }
-.map-filters .filter__control { box-shadow: 0 4px 14px rgba(0,0,0,.45); }
-.map-filters .filters__reset { padding: 6px 10px; border-radius: 3px; background: var(--paper); box-shadow: 0 4px 14px rgba(0,0,0,.45); }
-
 /* PATH station hover label (MapLibre popup) */
 .station-tip .maplibregl-popup-content { padding: 3px 8px; background: var(--paper); border: 1px solid var(--rule);
                                          border-radius: 3px; color: var(--ink); font: .75rem var(--serif-text); box-shadow: none; }
 .station-tip .maplibregl-popup-tip { display: none; }
+
+/* Area safety legend, top right: one block of 4 rows (gold border = clickable), each row a toggle;
+   pressed = only units in those areas are shown */
+.map-legend { position: absolute; right: 12px; top: 12px; z-index: 550; display: flex; flex-direction: column;
+              border: 1px solid var(--accent); border-radius: 4px; overflow: hidden; background: var(--paper);
+              box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.map-legend__item { display: flex; align-items: center; gap: 8px; padding: 6px 12px; cursor: pointer; text-align: left;
+                    background: var(--paper); border: 0; border-radius: 0; color: var(--ink); font: .8rem var(--serif-text); }
+.map-legend__item + .map-legend__item { border-top: 1px solid var(--rule); }
+.map-legend__item:hover { background: #17263b; }
+.map-legend__item[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 30%, var(--paper)); font-weight: 600; }
+.map-legend__item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.map-legend__swatch { width: 12px; height: 12px; border-radius: 2px; }
+.map-legend__swatch--ok { background: rgb(47 158 90 / .35); border: 1.5px solid #2f9e5a; }
+.map-legend__swatch--mostly { background: rgb(156 181 44 / .35); border: 1.5px solid #9cb52c; }
+.map-legend__swatch--caution { background: rgb(224 137 43 / .35); border: 1.5px solid #e0892b; }
+.map-legend__swatch--avoid { background: rgb(212 69 59 / .35); border: 1.5px solid #d4453b; }
+@media (max-width: 560px) { .map-legend { right: 8px; top: 8px; }
+                             .map-legend__item { padding: 5px 10px; font-size: .75rem; } }
 
 /* Beds / Baths: one filter, a popover checklist of the combinations in the data (multi-select) */
 .bedbath__toggle { anchor-name: --bedbath-toggle; min-width: 170px; }
@@ -620,7 +622,6 @@ html:has(.detail[open]) { overflow: hidden; }
 .bedbath__option:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .bedbath__option:has(:checked) { color: var(--accent); }
 .bedbath__option input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
-.map-filters .bedbath__toggle { min-width: 150px; }
 @media (max-width: 560px) { .bedbath__toggle, .srcfilter__toggle { min-width: 0; } }  /* Beds/Baths + Source share a row */
 
 /* "Showing N listings" line between the filters and the grid */
@@ -631,8 +632,6 @@ html:has(.detail[open]) { overflow: hidden; }
 .srcfilter__menu { position-anchor: --source-toggle; }
 
 /* Safety: same checklist popover; Trust / Match: a panel with two minimum sliders */
-.safefilter__toggle { anchor-name: --safety-toggle; }
-.safefilter__menu { position-anchor: --safety-toggle; }
 .scorefilter__toggle { anchor-name: --score-toggle; }
 .scorefilter__panel { position: fixed; position-anchor: --score-toggle; inset: auto; top: anchor(bottom); left: anchor(left);
                       margin: 8px 0 0; position-try-fallbacks: flip-inline; width: 260px; max-width: calc(100vw - 32px);
@@ -642,10 +641,19 @@ html:has(.detail[open]) { overflow: hidden; }
 .scorefilter__row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .scorefilter__row output { font-size: .9rem; }
 .scorefilter__range { width: 100%; margin: 0 0 8px; accent-color: var(--accent); cursor: pointer; }
-.map-filters .scorefilter__panel .filter__label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+
+.detail__hood { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Area safety tag (card photo top-right + beside the detail's neighborhood): same colours as the
+   map areas; solid fill, no border (gold borders mean clickable) */
+.safety-tag { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: .75rem; line-height: 1.4; font-weight: 600; }
+.safety-tag:empty { display: none; }
+.safety-tag[data-tier="ok"] { background: #2f9e5a; color: #fff; }
+.safety-tag[data-tier="mostly"] { background: #9cb52c; color: #142008; }
+.safety-tag[data-tier="caution"] { background: #e0892b; color: #2a1606; }
+.safety-tag[data-tier="avoid"] { background: #d4453b; color: #fff; }
 
 /* neighborhood article: safety-rating chips + scrollable tables ------------------- */
-/* same tinted, borderless look as the detail view's safety box (gold borders mean clickable) */
+/* tinted, borderless chips (gold borders mean clickable) */
 .tier { display: inline-block; padding: 1px 7px; border-radius: 3px; font-size: .74rem; letter-spacing: .06em;
         text-transform: uppercase; font-weight: 600; white-space: nowrap; }
 .tier--ok { background: rgb(84 170 104 / .2); color: #a8dcb2; }
@@ -682,21 +690,78 @@ html:has(.detail[open]) { overflow: hidden; }
   .filter-bar__head { order: -1; display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
                       padding-bottom: 14px; border-bottom: 1px solid var(--rule); }
   .filter-bar__clear { display: inline; flex: none; white-space: nowrap; }
-  .browse .filters { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; padding: 0; }
-  .browse .filters > .filter { position: relative; display: block; flex: none; min-width: 0; margin: 0;
-                                border-bottom: 1px solid var(--rule); }
-  .browse .filters > .sort { order: -1; }
-  .browse .filters__reset--inline { display: none; }
-  .browse .filter > .filter__label { display: block; padding: 15px 0; color: var(--ink); font-size: .95rem;
-                                     letter-spacing: 0; text-transform: none; }
-  .browse .filters .filter > .filter__control { position: absolute; inset: 0 0 auto 0; height: 51px; width: 100%; min-width: 0;
-                                       padding: 0 24px 0 48%; text-align: right; color: var(--muted); font-size: .82rem;
-                                       background: transparent var(--chevron) no-repeat right 4px center; border: 0; box-shadow: none; }
-  .browse .filters .filter[data-open] > .filter__control { background-image: var(--chevron-up); }
-  .browse .filter > .filter__control > output { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .browse .filter > [popover] { display: none; position: static; inset: auto; width: auto; min-width: 0; max-width: none;
-                                margin: 0 0 14px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
-  .browse .filter[data-open] > [popover] { display: flex; flex-direction: column; }
-  .browse .price-filter__panel { gap: 6px; }
-  .browse .bedbath__option, .browse .sort__btn { padding: 6px 4px; }
 }
+
+/* Filter rows that open in place (registry.js sets [data-stacked]): the home page's desktop
+   sidebar and the map's floating filter list */
+.filters[data-stacked] { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; padding: 0; }
+.filters[data-stacked] > .filter { position: relative; display: block; flex: none; min-width: 0; margin: 0;
+                                   border-bottom: 1px solid var(--rule); }
+.filters[data-stacked] > .sort { order: -1; }
+.filters[data-stacked] .filters__reset { display: none; }
+.filters[data-stacked] .filter > .filter__label { position: static; width: auto; height: auto; overflow: visible; clip-path: none;
+                                   display: block; padding: 15px 0; color: var(--ink); font-size: .95rem; letter-spacing: 0; text-transform: none; }
+.filters[data-stacked] .filter > .filter__control { position: absolute; inset: 0 0 auto 0; height: 51px; width: 100%; min-width: 0;
+                                   padding: 0 24px 0 48%; text-align: right; color: var(--muted); font-size: .82rem;
+                                   background: transparent var(--chevron) no-repeat right 4px center; border: 0; box-shadow: none; }
+.filters[data-stacked] .filter[data-open] > .filter__control { background-image: var(--chevron-up); }
+.filters[data-stacked] .filter > .filter__control > output { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filters[data-stacked] .filter > [popover] { display: none; position: static; inset: auto; width: auto; min-width: 0; max-width: none;
+                                   margin: 0 0 14px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.filters[data-stacked] .filter[data-open] > [popover] { display: flex; flex-direction: column; }
+.filters[data-stacked] .price-filter__panel { gap: 6px; }
+.filters[data-stacked] .bedbath__option, .filters[data-stacked] .sort__btn { padding: 6px 4px; }
+
+/* Safety filter: checklist like Source, each level with its map colour */
+.tierfilter__toggle { anchor-name: --tier-toggle; }
+.tierfilter__menu { position-anchor: --tier-toggle; }
+.bedbath__option .map-legend__swatch { flex: none; margin-left: -2px; }
+
+/* Map: "Filters" button (top left; gold border = clickable, a dot when filters are on) */
+.map-filters__open { position: absolute; top: 12px; left: 12px; z-index: 600; display: inline-flex; align-items: center; gap: 8px;
+                     padding: 6px 12px; background: var(--paper); color: var(--ink); border: 1px solid var(--accent);
+                     border-radius: 3px; font-size: .9rem; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.map-filters__open::before { content: "Filters"; }
+.map-filters__open:hover { background: #17263b; }
+.map-filters__open[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 30%, var(--paper)); }
+.map-filters__open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.map-filters__open-icon { width: 16px; height: 16px; background: currentColor;
+                          -webkit-mask: url("icons/filter.svg") center / contain no-repeat; mask: url("icons/filter.svg") center / contain no-repeat; }
+.map-page:has(.filters[data-active]) .map-filters__open::after { content: ""; width: 7px; height: 7px; border-radius: 50%;
+                                                                 background: var(--accent); }
+/* the list: floats under the button (wider screens), applied live */
+.map-filters { display: none; position: absolute; z-index: 650; top: 56px; left: 12px; width: 300px; max-height: calc(100% - 68px);
+               flex-direction: column; background: var(--paper); border: 1px solid var(--rule); border-radius: 8px;
+               box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+.map-filters[data-open] { display: flex; }
+.map-filters__head { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 16px; border-bottom: 1px solid var(--rule); }
+.map-filters__title { margin: 0 auto 0 0; font-size: .72rem; font-weight: 400; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.map-filters .filter-bar__clear { display: inline; white-space: nowrap; }
+.map-filters__close { flex: none; width: 28px; height: 28px; padding: 0; border: 1px solid var(--accent); border-radius: 50%;
+                      background: none; color: var(--accent); font-size: 18px; line-height: 24px; cursor: pointer; }
+.map-filters__close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.map-filters .filters { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 6px; scrollbar-width: thin;
+                        scrollbar-color: var(--accent) transparent; }
+.map-filters__foot { display: none; }
+/* phones: the panel covers the whole map; changes show after "Apply filters" */
+@media (max-width: 560px) {
+  .map-filters__open { top: 8px; left: 8px; padding: 6px 10px; }
+  .map-filters { inset: 0; width: auto; max-height: none; border: 0; border-radius: 0; z-index: 1200; }
+  .map-filters .filter-bar__clear { display: none; }
+  .map-filters .filters { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start;
+                          gap: 14px 12px; padding: 16px; }
+  .map-filters .filter { min-width: 0; }
+  .map-filters .price-filter { grid-column: 1 / -1; }
+  .map-filters .filters__reset { display: none; }
+  .map-filters__foot { flex: none; display: flex; gap: 12px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+                       border-top: 1px solid var(--rule); }
+  .map-filters__btn { flex: 1; padding: 10px; border: 1px solid var(--accent); border-radius: 3px; background: var(--paper);
+                      color: var(--accent); font-size: .95rem; cursor: pointer; }
+  .map-filters__btn--apply { background: var(--accent); color: var(--paper); font-weight: 600; }
+}
+
+/* Map on phones: a tapped pin's short card (no photo); tap or swipe up for the full card */
+.map-peek { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 1000; padding: 8px 16px 14px;
+            background: var(--paper); border: 1px solid var(--accent); border-radius: 14px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+            box-shadow: 0 18px 48px rgba(0,0,0,.6); }
+.map-peek__handle { display: block; width: 40px; height: 4px; margin: 0 auto 10px; border-radius: 2px; background: var(--muted); opacity: .6; }
