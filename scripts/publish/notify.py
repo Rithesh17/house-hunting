@@ -135,20 +135,11 @@ def _chunk_blocks(header: str, blocks: list[str], footer: str,
 
 
 def good_area(row, bm: dict) -> str | None:
-    """'Safe' / 'Near Safe' when the unit counts as a good area for the best-listings message
-    (profile `best_message`), else None.
-    Near Safe (user, 2026-12-01) = the UNIT IS CLOSE TO a Safe area (a Safe block within
-    near_safe_miles), e.g. Heights blocks by Hoboken, Downtown by Newport. It is about
-    proximity, NOT about the unit's own block being "almost Safe" (its counts don't matter).
-    Avoid blocks are still excluded."""
-    a = geo.classify(row["lat"], row["lng"], row["area"], row["neighborhood"])
-    if a["area_tier"] == "ok":
-        return "Safe"
-    if a["area_tier"] == "mostly":
-        return "Mostly safe"
-    if a["area_tier"] != "caution":
-        return None   # avoid
-    return "Near Safe" if geo.near_safe(row["lat"], row["lng"], bm.get("near_safe_miles", 0.25)) else None
+    """'Safe' / 'Mostly safe' when the unit's map area counts as good for the best-listings
+    message (profile `best_message`), else None. User 2026-12-02: Safe and Mostly safe areas
+    only; Caution (incl. the old "Near Safe" proximity rule) and Avoid never qualify."""
+    tier = geo.classify(row["lat"], row["lng"], row["area"], row["neighborhood"])["area_tier"]
+    return {"ok": "Safe", "mostly": "Mostly safe"}.get(tier)
 
 
 def send_best(conn, cfg: dict, dry_run: bool = False, quiet_if_empty: bool = False) -> None:
@@ -186,7 +177,7 @@ def send_best(conn, cfg: dict, dry_run: bool = False, quiet_if_empty: bool = Fal
         return _item_block(r).replace("📍 ", f"📍 {tag} · ", 1)
 
     header = (f"🏠 <b>Jersey City — best of this run</b>\n"
-              f"2+ bed / 2+ bath under ${cap:,} in a Safe or near-Safe area")
+              f"2+ bed / 2+ bath under ${cap:,} in a Safe or Mostly safe area")
     blocks = [block(r, t) for r, t in under]
     footer = f"🗺 Full ledger: {_h(DASHBOARD_URL)}"
     msgs = _chunk_blocks(header, blocks, footer)
@@ -206,7 +197,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--best", action="store_true",
                     help="the after-every-run message: this run's new 2+bed/2+bath units under "
-                         "the profile's best_message.max_price in a Safe / near-Safe area "
+                         "the profile's best_message.max_price in a Safe / Mostly safe area "
                          "(says so when there are none under the cap)")
     ap.add_argument("--dry-run", action="store_true", help="with --best, print instead of sending")
     ap.add_argument("id", nargs="*", help="one or more post ids")

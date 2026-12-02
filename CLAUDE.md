@@ -356,10 +356,9 @@ This is the full cycle. Run it end to end:
    rows drop). `refresh.py` already runs this once at the end; run it again here.
 6. **Telegram — after EVERY run (user, 2026-12-01): `py scripts/publish/notify.py --best`.** One
    message with this run's new whole units (first seen since the run's `last_pull_<region>`
-   watermark) that are **2+ bed / 2+ bath, under $3,800, in a good area** — Safe, or **Near Safe =
-   the unit is CLOSE TO a Safe area** (a Safe region within 0.25 mi; Heights edge by Hoboken, Downtown
-   by Newport). User 2026-12-01: proximity, NOT "its own block is almost Safe" — the unit's own block
-   counts don't matter, only Avoid blocks are excluded), and **on the coastline side** — nearest Midtown PATH is Hoboken, Newport or
+   watermark) that are **2+ bed / 2+ bath, under $3,800, in a good area** — the unit's map area
+   is **Safe or Mostly safe** (user 2026-12-02; Caution and Avoid never qualify — the old "Near Safe"
+   proximity rule is retired), and **on the coastline side** — nearest Midtown PATH is Hoboken, Newport or
    Grove Street (user 2026-12-01: deeper Journal Square isn't appealing). **If none is under $3,800, NO message is
    sent** (user 2026-12-01 — no "nothing under" notes, no over-cap list). Criteria: profile `best_message`
    (`regions/jersey_city.yaml`); `--dry-run` previews. This replaces the `--new` digest below for
