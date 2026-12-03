@@ -218,11 +218,19 @@ No usable API: StreetEasy (Zillow Group) has no public API, and its GraphQL back
 (`api-v6.streeteasy.com`) answers a plain request with a PerimeterX 403 even from a home IP. The
 pages load fine in headful chromerpc, so it is gathered by hand like Zillow. Profile URLs:
 `manual_sources.streeteasy` in `regions/jersey_city.yaml`.
+- **RATE LIMIT — hard rule (user 2026-12-02, after runs hit the "Press & Hold" bot check).**
+  `py scripts/fetch/streeteasy_budget.py start` first: SKIP = no StreetEasy this run (one session per
+  8 h, so the 4-hourly task gathers it every other run; 24 h pause after a bot check). On GO, run
+  `py scripts/fetch/streeteasy_budget.py load` before EVERY StreetEasy page load (warm-up included)
+  and navigate only on OK: max 7 loads per session, 45 s apart (it waits for you). **Page 1 only**
+  of each search — no `&page=N` paging. Gate from the search page; open a detail page only when a
+  new in-scope unit's card isn't enough. On "Press & Hold" / access denied / captcha:
+  `py scripts/fetch/streeteasy_budget.py blocked` and stop StreetEasy — never retry or solve it.
 - **Warm up** on `https://streeteasy.com/`, then open the newest-first searches (one page per call):
   - `https://streeteasy.com/for-rent/jersey-city/price:-5000%7Cbeds%3E=2%7Cbaths%3E=2?sort_by=listed_desc`
   - `https://streeteasy.com/for-rent/hoboken/price:-5000%7Cbeds%3E=2%7Cbaths%3E=2?sort_by=listed_desc`
   - `https://streeteasy.com/for-rent/jersey-city/price:-2500%7Cbeds:1?sort_by=listed_desc` (and `/hoboken/`)
-  - paging: `&page=N`. `beds=1` is ignored; the exact-beds filter is `beds:1`.
+  - (paging `&page=N` exists but is NOT used — page 1 only, see the rate limit.) `beds=1` is ignored; the exact-beds filter is `beds:1`.
   - First visit shows a "Say hello to total monthly price" modal: click its "Got it" button by hand.
 - **Search page = all you need to gate.** `script[type="application/ld+json"]` holds one
   `Apartment`/`SingleFamilyResidence`/`Accommodation` node per card (url, name, beds, full/partial

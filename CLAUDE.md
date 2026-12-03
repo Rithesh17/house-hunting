@@ -217,6 +217,9 @@ Craigslist,"* *"any new places today?"* — run the pipeline below end to end.
   id `se<rentalId>`. **No 30-day limit on StreetEasy** (user 2026-12-01: add every matching unit;
   the user checks staleness). Its NJ neighborhood labels/pins can be wrong — geocode yourself. Recipe:
   `MANUAL_SOURCES.md` "StreetEasy".
+  **Rate-limited (user 2026-12-02, after the "Press & Hold" bot check):** `scripts/fetch/streeteasy_budget.py`
+  gates it — one session per 8 h, max 7 page loads 45 s apart, page 1 of each search only, 24 h pause after
+  any bot check (`start` / `load` before each page / `blocked`).
 All sources feed the SAME downstream (vetting, dedup, dashboard). `scripts/vet/dedup.py`
 merges the same unit ACROSS sources (by shared image id, address, OR rounded coords +
 price + room_type) into one tile; the dossier lists each source's link.
