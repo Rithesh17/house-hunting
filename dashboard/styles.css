@@ -774,3 +774,27 @@ html:has(> body[data-page="map"]) { height: 100%; overflow: hidden; overscroll-b
                      -webkit-mask: url("icons/building.svg") center / contain no-repeat; mask: url("icons/building.svg") center / contain no-repeat; }
 .source-link__bldg[hidden], .source-link__logo[hidden] { display: none; }
 .source-link [data-slot="source_label"] { margin-left: -3px; }
+
+/* Map: a building with several units -> a list of the units' short cards (user 2026-12-03).
+   Wider screens: a floating panel where the detail card sits; phones: a bottom sheet ~1.8 cards
+   tall whose top/bottom edge fades while there is more to scroll. */
+.map-group { position: fixed; top: calc(var(--nav-h, 49px) + 16px); right: 16px; z-index: 1000;
+             width: min(400px, calc(100vw - 32px)); max-height: calc(100dvh - var(--nav-h, 49px) - 32px);
+             display: flex; flex-direction: column; padding: 12px 14px 14px;
+             background: var(--paper); border: 1px solid var(--accent); border-radius: 14px;
+             box-shadow: 0 18px 48px rgba(0,0,0,.6), 0 0 0 4px rgba(201,164,92,.08); }
+.map-group[hidden] { display: none; }
+.map-group__head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.map-group__title { flex: 1; margin: 0; font-size: 1rem; color: var(--ink); }
+.map-group__close { width: 30px; height: 30px; border: 1px solid var(--accent); border-radius: 50%;
+                    background: none; color: var(--accent); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.map-group__list { --fade-top: 0px; --fade-bottom: 0px; display: flex; flex-direction: column; gap: 10px;
+                   min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+                   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%);
+                   mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%); }
+.map-group__item { flex: none; padding: 10px 14px; border: 1px solid var(--rule); border-radius: 10px; cursor: pointer; }
+.map-group__item:hover { border-color: var(--accent); }
+@media (max-width: 560px) {
+  .map-group { top: auto; left: 12px; right: 12px; bottom: 12px; width: auto; max-height: none; padding: 10px 12px 12px; }
+  .map-group__list { max-height: calc(var(--item-h, 112px) * 1.8); }
+}

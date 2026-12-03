@@ -23,6 +23,12 @@ NO hover text — the map legend (top right) is one block of 4 toggle rows drivi
 Map: filters sit behind a top-left "Filters" button (desktop: floating vertical list, live; phones:
 full-screen panel with Reset / Apply); on phones a pin tap shows a short card (tap / swipe up = full card);
 selecting a pin zooms out as far as possible (cap zoom 15) with no clustered pins in view.
+Pins are per BUILDING (user 2026-12-03): all units at one street address share one pin and a cluster's
+number counts buildings; a multi-unit pin opens a list of the units' short cards (address line carries the
+unit #) — desktop: floating panel; phones: a ~1.8-card bottom sheet with fading edges — and a card opens
+that unit's full card. **Source "Original"** (`source='original'`, ids `og_<building>_<unit>`): units read
+by hand from each big building's OWN leasing site (never the listing sites); link = the unit's own page when
+the site has one, else its availability page; dedup merges them only on same street + unit number.
 **Match ignores area for this profile** (user 2026-12-02: match_factor all 1.0 — Match = the unit only;
 safety is its own tag). Current user
 focus (2026-11-27): **whole 2BR/2BA only, ≤ $4,200** (≤ $5,000 only if exceptional),

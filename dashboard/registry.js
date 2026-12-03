@@ -247,6 +247,34 @@ let ROWS = [];
 const asFeatures = rows => ({ type: "FeatureCollection", features: rows.filter(d => d.lat != null && d.lng != null)
   .map(d => ({ type: "Feature", properties: { id: d.id }, geometry: { type: "Point", coordinates: [d.lng, d.lat] } })) });
 
+// Map pins are per BUILDING (user 2026-12-03): every unit at one street address shares one pin,
+// and a cluster's number counts buildings. Key: the street + town, else the rounded coordinates.
+const buildingKey = d => {
+  const st = (d.street || "").toLowerCase().replace(/[.,']/g, "").replace(/\bstreet\b/g, "st")
+    .replace(/\bavenue\b/g, "ave").replace(/\s+/g, " ").trim();
+  return st ? `${st}|${(d.locality || "").toLowerCase().split(",")[0].trim()}`
+            : `${(+d.lat).toFixed(4)},${(+d.lng).toFixed(4)}`;
+};
+let buildings = new Map();   // key -> the shown units in that building (cheapest first)
+function asBuildings(rows) {
+  buildings = new Map();
+  for (const d of rows) {
+    if (d.lat == null || d.lng == null) continue;
+    const k = buildingKey(d);
+    (buildings.get(k) || buildings.set(k, []).get(k)).push(d);
+  }
+  for (const g of buildings.values()) g.sort((a, b) => (a.price ?? 1e9) - (b.price ?? 1e9));
+  return { type: "FeatureCollection", features: [...buildings].map(([key, g]) =>
+    ({ type: "Feature", properties: { key, id: g[0].id, n: g.length }, geometry: { type: "Point", coordinates: [g[0].lng, g[0].lat] } })) };
+}
+// The unit's number for the building list's address line ("#1101"; a plan/floor label otherwise).
+function unitLabel(d) {
+  const m = (d.address || "").split(",")[0].match(/(?:#\s*|\b(?:apt|unit|suite|ste)\.?\s+)([\w-]+)\s*$/i);
+  if (m) return `#${m[1]}`;
+  const t = (d.title || "").match(/#\s*([\w-]+)|\(([^)]+)\)\s*$/);
+  return t ? (t[1] ? `#${t[1]}` : t[2]) : "";
+}
+
 // Highlight one listing's pin on the map (null clears it).
 const markPin = d => map?.getSource("selected")?.setData(asFeatures(d ? [d] : []));
 
@@ -272,7 +300,7 @@ function apply() {
   if (list) list.querySelectorAll(".card").forEach(c => { c.hidden = !ids.has(c.dataset.id); });
   syncGroupHeadings();
   shownRows = shown;
-  map?.getSource("listings")?.setData(asFeatures(shown));
+  map?.getSource("listings")?.setData(asBuildings(shown));
 
   // histogram: listings passing the other filters, bars inside [lo, hi] lit
   const bins = 28, w = top / bins, counts = Array(bins).fill(0);
@@ -496,7 +524,7 @@ const merc = (lng, lat, z) => {   // Web Mercator pixel position at zoom z (512p
 };
 function pinZoom(d, pad) {
   const c = map.getContainer(), W = c.clientWidth, H = c.clientHeight;
-  const pts = shownRows.filter(r => r.lat != null && r.lng != null);
+  const pts = [...buildings.values()].map(g => g[0]);   // one pin per building
   for (let z = PIN_MIN_ZOOM; z <= CLUSTER_MAX + 1; z += 0.25) {
     if (z > CLUSTER_MAX + 0.999) return z;   // past clustering: every pin stands alone
     const [tx, ty] = merc(d.lng, d.lat, z);
@@ -586,7 +614,7 @@ async function initMap(rows) {
     map.addImage("pin", icon, { pixelRatio: 1 });
     await addSafetyAreas();
     map.addSource("listings", { type: "geojson", cluster: true, clusterRadius: CLUSTER_PX, clusterMaxZoom: CLUSTER_MAX,
-      data: asFeatures(placed) });
+      data: asBuildings(placed) });
     map.addLayer({ id: "cluster-halo", type: "circle", source: "listings", filter: ["has", "point_count"],
       paint: { "circle-color": gold, "circle-opacity": 0.3, "circle-radius": ["step", ["get", "point_count"], 19, 10, 24, 25, 30] } });
     map.addLayer({ id: "clusters", type: "circle", source: "listings", filter: ["has", "point_count"],
@@ -606,12 +634,15 @@ async function initMap(rows) {
       const z = await map.getSource("listings").getClusterExpansionZoom(f.properties.cluster_id);
       map.easeTo({ center: f.geometry.coordinates, zoom: z });
     });
-    map.on("click", "pins", e => pickPin(byId.get(e.features[0].properties.id)));
+    map.on("click", "pins", e => {   // a building: one unit opens as before, several list their units
+      const g = buildings.get(e.features[0].properties.key) || [byId.get(e.features[0].properties.id)];
+      g.length > 1 ? showGroup(g) : (hideGroup(), pickPin(g[0]));
+    });
     map.on("click", "pin-selected", e => pickPin(byId.get(e.features[0].properties.id)));
     map.on("click", e => {   // empty map closes the card (and the phone's short card)
       if (map.queryRenderedFeatures(e.point, { layers: ["pins", "pin-selected", "clusters"] }).length) return;
       if (detail.open) detail.close();
-      hidePeek();
+      hidePeek(); hideGroup();
     });
     for (const l of ["clusters", "pins", "pin-selected"]) {
       map.on("mouseenter", l, () => { map.getCanvas().style.cursor = "pointer"; });
@@ -649,6 +680,7 @@ async function initMap(rows) {
   apply();
   wireMapFilters();
   wirePeek();
+  wireGroup();
 }
 
 // Phones: a tapped pin first shows the short card (price, address + safety, PATH); a tap on
@@ -701,6 +733,74 @@ function wirePeek() {
     t0 = null;
     if (dy > 60 && dy > dx * 1.5) detail.close();
   });
+}
+
+// A building with several units (user 2026-12-03): its pin opens a list of the units' short cards
+// (price, unit address + safety, PATH). Wider screens: a floating panel; phones: a bottom sheet
+// about 1.8 cards tall that scrolls, its top/bottom edge fading while there is more. A card opens
+// that unit's full card.
+let group = null, groupList = null;
+function wireGroup() {
+  if (!peek) return;
+  group = Object.assign(document.createElement("section"), { className: "map-group", hidden: true });
+  group.setAttribute("aria-label", "Units in this building");
+  const head = Object.assign(document.createElement("div"), { className: "map-group__head" });
+  head.append(Object.assign(document.createElement("h2"), { className: "map-group__title" }),
+              Object.assign(document.createElement("button"), { type: "button", className: "map-group__close",
+                                                                 ariaLabel: "Close", textContent: "×" }));
+  groupList = Object.assign(document.createElement("div"), { className: "map-group__list" });
+  group.append(head, groupList);
+  peek.after(group);
+  $(".map-group__close", group).addEventListener("click", () => hideGroup());
+  groupList.addEventListener("scroll", fadeGroupEdges, { passive: true });
+  groupList.addEventListener("click", e => {
+    if (e.target.closest(".directions-link")) return;   // Directions opens Google Maps
+    const item = e.target.closest(".map-group__item");
+    if (!item) return;
+    e.preventDefault();
+    const d = byId.get(item.dataset.id);
+    hideGroup(true);
+    openDetail(d);
+  });
+  addEventListener("keydown", e => { if (e.key === "Escape") hideGroup(); });
+}
+function showGroup(units) {
+  if (detail.open) detail.close();
+  hidePeek(true);
+  const d0 = units[0];
+  $(".map-group__title", group).textContent =
+    `${d0.building_name || d0.street || d0.short_address || "This building"} · ${units.length} units`;
+  groupList.replaceChildren(...units.map(d => {
+    const item = Object.assign(document.createElement("article"), { className: "map-group__item" });
+    item.dataset.id = d.id;
+    item.append($(".card__body", peek).cloneNode(true));
+    fillSlots(item, d);
+    const u = unitLabel(d);
+    $(".card__addr", item).textContent = `${d.street || d.short_address || ""}${u ? ` ${u}` : ""}`;
+    return item;
+  }));
+  group.hidden = false;
+  groupList.scrollTop = 0;
+  // phones: the sheet shows ~1.8 cards, so the next one peeks out and invites a scroll
+  const first = groupList.firstElementChild;
+  if (first) group.style.setProperty("--item-h", `${first.offsetHeight + 10}px`);
+  fadeGroupEdges();
+  markPin(d0);
+  if (map) {
+    const r = group.getBoundingClientRect(), m = map.getContainer().getBoundingClientRect();
+    focusPin(d0, PHONE.matches ? { bottom: m.bottom - r.top, top: 0, left: 0, right: 0 }
+                               : { right: m.right - r.left, top: 0, bottom: 0, left: 0 });
+  }
+}
+function hideGroup(keepPin = false) {
+  if (!group || group.hidden) return;
+  group.hidden = true;
+  if (!keepPin && !detail.open) markPin(null);
+}
+function fadeGroupEdges() {   // fade an edge only while there is more to scroll that way
+  const l = groupList, more = l.scrollHeight - l.clientHeight - l.scrollTop;
+  l.style.setProperty("--fade-top", l.scrollTop > 2 ? "28px" : "0px");
+  l.style.setProperty("--fade-bottom", more > 2 ? "36px" : "0px");
 }
 
 // Map filters sit behind the top-left "Filters" button. Wider screens: a floating vertical list
