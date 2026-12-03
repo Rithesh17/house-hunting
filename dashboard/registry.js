@@ -7,9 +7,10 @@ const COLUMNS = "id,url,source,price,bedrooms,bathrooms,image_urls,building_name
                 "path_station,path_miles,walk_url,nearby,unit_tags,legit_score,fit_score,legit_label,area_tier,area_note,area_counts," +
                 "verdict_summary,recommendation,red_flags,trust_reason,match_reason,first_seen_at";
 const ORDER = { ok: 0, mostly: 1, caution: 2, avoid: 3 };   // "Recommended": safer areas first
-const SITE_NAMES = { zillow: "Zillow", zumper: "Zumper", craigslist: "Craigslist", apartments: "Apartments.com", streeteasy: "StreetEasy" };
+const SITE_NAMES = { zillow: "Zillow", zumper: "Zumper", craigslist: "Craigslist", apartments: "Apartments.com", streeteasy: "StreetEasy", original: "Original" };
 const SITE_LOGOS = { zillow: "/icons/zillow.svg", zumper: "/icons/zumper.svg", craigslist: "/icons/craigslist.svg",
-                     apartments: "/icons/apartments-logo.png", streeteasy: "/icons/streeteasy.svg" };
+                     apartments: "/icons/apartments-logo.png", streeteasy: "/icons/streeteasy.svg",
+                     original: "/icons/building.svg" };   // the building's own leasing site
 // Unit tags (what a unit lacks; vocabulary = scripts/lib/db.py UNIT_TAGS): the hover text
 // for each tag, the same on every listing.
 const TAG_INFO = {
@@ -86,9 +87,12 @@ function fillSlots(root, d) {
     else if (key === "red_flags") el.replaceChildren(...(d.red_flags || []).map(t => Object.assign(document.createElement("li"), { textContent: t })));
     else if (key === "url") el.href = d.url || "#";
     else if (key === "walk_url") { if (v) el.href = v; else el.removeAttribute("href"); }
+    else if (key === "source_label") el.textContent = d.source === "original" ? "Original site" : "";
     else if (key === "source_logo") {   // site logo from icons/; the site's name is its alt text
       el.src = SITE_LOGOS[d.source] || ""; el.alt = SITE_NAMES[d.source] || d.source || "original listing";
+      el.hidden = d.source === "original";   // the building's own site: tinted outline icon instead
     }
+    else if (key === "source_bldg") el.hidden = d.source !== "original";
     else if (key === "maps") {   // search the full address; fall back to the coordinates
       const q = d.address || (d.lat != null && d.lng != null ? `${d.lat},${d.lng}` : "");
       if (q) el.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;

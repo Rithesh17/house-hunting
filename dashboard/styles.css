@@ -769,3 +769,8 @@ html:has(> body[data-page="map"]) { height: 100%; overflow: hidden; overscroll-b
             background: var(--paper); border: 1px solid var(--accent); border-radius: 14px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
             box-shadow: 0 18px 48px rgba(0,0,0,.6); }
 .map-peek__handle { display: block; width: 40px; height: 4px; margin: 0 auto 10px; border-radius: 2px; background: var(--muted); opacity: .6; }
+.source-link [data-slot="source_label"]:empty { display: none; }
+.source-link__bldg { display: inline-block; width: 1.15em; height: 1.15em; background: currentColor;   /* icons/building.svg, tinted */
+                     -webkit-mask: url("icons/building.svg") center / contain no-repeat; mask: url("icons/building.svg") center / contain no-repeat; }
+.source-link__bldg[hidden], .source-link__logo[hidden] { display: none; }
+.source-link [data-slot="source_label"] { margin-left: -3px; }

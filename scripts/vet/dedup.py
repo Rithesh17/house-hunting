@@ -141,6 +141,17 @@ def compatible(a, b):
     return not (ua and ub and ua != ub)
 
 
+def _strict_ok(a, b):
+    """Own-site ("original") rows are distinct units by construction and share building
+    photos/coords: one may only merge with a listing naming the SAME street + unit number
+    (a unitless listing would otherwise chain a building's units into one tile)."""
+    if "original" not in (a["source"], b["source"]):
+        return True
+    ua, ub = unit_no(a["address"]), unit_no(b["address"])
+    sa, sb = street_key(a["address"]), street_key(b["address"])
+    return bool(ua and ub and ua == ub and sa and sa == sb)
+
+
 def _price_close(a, b, tol=PRICE_TOL):
     if not a or not b:
         return False
@@ -173,8 +184,9 @@ def main():
     by_coord_only = defaultdict(list)
     for r in rows:
         uf.find(r["id"])
-        for h in img_ids(r["image_urls"]):
-            by_hash[h].append(r["id"])
+        if r["source"] != "original":   # building photos are shared across its units
+            for h in img_ids(r["image_urls"]):
+                by_hash[h].append(r["id"])
         ak = addr_key(r)
         if ak:
             by_addr[ak].append(r["id"])
@@ -198,14 +210,14 @@ def main():
     # Address / coords / phone: union only pairs whose addresses + unit numbers agree.
     for group in list(by_addr.values()) + list(by_coord.values()) + list(by_phone.values()):
         for a, b in combinations(group, 2):
-            if compatible(rowmap[a], rowmap[b]):
+            if compatible(rowmap[a], rowmap[b]) and _strict_ok(rowmap[a], rowmap[b]):
                 uf.union(a, b)
     # Price-agnostic address/coord groups: union pairs whose prices are close (a
     # relist of the SAME unit at a slightly changed rent) — folds a price-changed
     # repost into the cluster of the post we may already have contacted.
     for group in list(by_addr_only.values()) + list(by_coord_only.values()):
         for a, b in combinations(group, 2):
-            if _price_close(a["price"], b["price"]) and compatible(a, b):
+            if _price_close(a["price"], b["price"]) and compatible(a, b) and _strict_ok(a, b):
                 uf.union(a["id"], b["id"])
 
     clusters = defaultdict(list)
