@@ -359,6 +359,8 @@ function initFilters(rows) {
 // Checklists save what the viewer CHANGED from the default (ticked or unticked), so an
 // option that appears later (a new source, a new bed/bath combo) starts at its default.
 const FILTER_KEY = "registry.filters.v3";   // v3: checklists store changes from the default
+// The Safety pick only lasts for this tab (home <-> map); every new visit starts at all levels (user 2026-12-02).
+const SESSION_LISTS = ["tier"], SESSION_KEY = "registry.filters.session";
 const CHECKLISTS = ["bedbath", "source", "station", "region", "tier"];
 const SIDEBAR = matchMedia("(min-width: 1100px)");   // = the sidebar breakpoint in styles.css
 function saveFilters() {
@@ -368,12 +370,17 @@ function saveFilters() {
     data[name] = { on: boxes.filter(b => b.checked && !b.defaultChecked).map(b => b.value),
                    off: boxes.filter(b => !b.checked && b.defaultChecked).map(b => b.value) };
   }
-  try { localStorage.setItem(FILTER_KEY, JSON.stringify(data)); } catch {}
+  const tab = Object.fromEntries(SESSION_LISTS.map(n => [n, data[n]]));
+  for (const n of SESSION_LISTS) delete data[n];
+  try { localStorage.setItem(FILTER_KEY, JSON.stringify(data)); sessionStorage.setItem(SESSION_KEY, JSON.stringify(tab)); } catch {}
 }
 function restoreFilters() {
-  let saved;
-  try { saved = JSON.parse(localStorage.getItem(FILTER_KEY) || "null"); } catch {}
-  if (!saved) return;
+  let saved, tab;
+  try { saved = JSON.parse(localStorage.getItem(FILTER_KEY) || "null");
+        tab = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null"); } catch {}
+  if (!saved && !tab) return;
+  saved = { ...saved };
+  for (const n of SESSION_LISTS) saved[n] = tab?.[n];   // never from an older visit
   for (const name of CHECKLISTS) {
     const { on = [], off = [] } = saved[name] || {};
     for (const box of form.querySelectorAll(`[name="${name}"]`))
