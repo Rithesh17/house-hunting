@@ -65,7 +65,6 @@ COLS = [
     "trust_reason", "match_reason", "unit_tags",
 ]
 
-_ZUMPER_ID_RE = re.compile(r"/(?:listings|apartment-buildings)/p?(\d+)")
 
 
 def _json_str(val) -> str:
@@ -78,15 +77,19 @@ def _json_str(val) -> str:
 
 
 def _derive_id(entry: dict) -> str | None:
-    """Post id for a folded `sources` entry. Craigslist ids live in the URL;
-    Zumper's real id is `z<listing_id>`, which the map API gives us but the URL
-    only approximates — so this is best-effort for Zumper (a miss just means that
-    one duplicate may be re-vetted once on a later scan, then re-folded)."""
+    """Post id for a folded `sources` entry: the `id` sync stores in it. Older
+    entries without one fall back to the URL, which only works for Craigslist (its
+    id is the URL tail). A Zumper URL carries the BUILDING id (`/listings/29478939p/`,
+    not the listing's `z65260855`) and a StreetEasy URL may end in a unit ("…/1"), so
+    guessing from those minted fake ids that purge deleted + blocklisted and the next
+    hydrate re-created, ~120 rows every run (fixed 2026-12-03). No id -> no stub; at
+    worst that one duplicate is re-vetted once on a fresh checkout, then re-folded."""
+    if entry.get("id"):
+        return entry["id"]
     url = entry.get("url") or ""
-    if entry.get("source") == "zumper" or "zumper.com" in url:
-        m = _ZUMPER_ID_RE.search(url)
-        return f"z{m.group(1)}" if m else None
-    return common.post_id_from_url(url)
+    if (entry.get("source") or "craigslist") == "craigslist" and "craigslist.org" in url:
+        return common.post_id_from_url(url)
+    return None
 
 
 def _fetch_cloud_rows() -> list[dict]:
@@ -272,13 +275,17 @@ def main() -> None:
             n_reconciled += 1
         seen_ids.add(c["id"])
 
-    # Folded duplicate posts: restore their ids so the next fetch skips them.
+    # Folded duplicate posts: restore their ids so the next fetch skips them —
+    # only when the post isn't already known locally (as a row, by URL, or blocklisted).
+    local_urls = {r[0] for r in conn.execute("SELECT url FROM listings WHERE url IS NOT NULL")}
     for c in cloud:
         for entry in (c.get("sources") or []):
             pid = _derive_id(entry)
             if not pid or pid in seen_ids:
                 continue
             seen_ids.add(pid)
+            if entry.get("url") in local_urls or db.is_blocked(conn, pid):
+                continue
             if _insert_ignore(conn, _source_stub(entry, pid)):
                 n_stub += 1
 

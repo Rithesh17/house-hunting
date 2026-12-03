@@ -176,6 +176,7 @@ def post_id_from_url(url: str) -> str | None:
         tail = tail[:-5]
     if tail.isdigit():
         return tail
-    if "/view/d/" in url and re.fullmatch(r"[A-Za-z0-9]{8,}", tail):
+    # base64url-style ids: letters, digits, '_' and '-' (e.g. EgzxzYHu8RGjXc_hTCRVxA)
+    if "/view/d/" in url and re.fullmatch(r"[A-Za-z0-9_-]{8,}", tail):
         return tail
     return None

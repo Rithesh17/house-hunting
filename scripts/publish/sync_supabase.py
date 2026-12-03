@@ -65,6 +65,9 @@ def _json_list(val):
 
 def _source_entry(d: dict) -> dict:
     return {
+        # the post's real local id: hydrate restores folded duplicates under it (a
+        # Zumper/StreetEasy URL does not carry the id, so it can't be derived from it)
+        "id": d.get("id"),
         "url": d.get("url"), "source": d.get("source"), "price": d.get("price"),
         "fit_score": d.get("fit_score"), "legit_score": d.get("legit_score"),
         "legit_label": d.get("legit_label"), "area": d.get("area"),
