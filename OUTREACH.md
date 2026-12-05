@@ -131,6 +131,20 @@ For each **new, qualifying** CL pick this run (see bar below) that is not yet
    post link. Subject: `Interested in this: <address>` (or the listing title). Never
    share PII beyond the first name.
 
+   > **USER RULE — how every listing contact is written (user, 2026-12-03; overrides the
+   > template above wherever they differ):**
+   > - **Each question is its own point on its own line** (a short greeting + name, then
+   >   one `- question` per line, then the sign-off). Never run questions together in prose.
+   > - **Give NO information about the user** beyond the first name — no move-in date,
+   >   about-me, job, income, household, phone, address or anything else — **EXCEPT when
+   >   the listing itself explicitly asks for it**. In that case give **only exactly what
+   >   was asked**, and still **NO personal information that could be misused** (SSN, ID
+   >   or document numbers, bank/financial details, date of birth, home address, etc.).
+   > - Example (sent 2026-12-03): "Hi, This is Rithesh. I saw your listing for … and had a
+   >   few questions:" then `- How many bathrooms does the unit have?` / `- Is there any
+   >   brokerage fee?` / `- How much is the security deposit?` / `- When can I come visit
+   >   the place?` then "Thanks, Rithesh".
+
    **MOVE-IN DATE = THIS RUN'S PULL DATE + EXACTLY ONE MONTH. NEVER HARD-CODE IT.**
    Every run recomputes it; there is no fixed date anywhere in the docs, the templates,
    or the code, and you must not reintroduce one. Derive it at compose time from the

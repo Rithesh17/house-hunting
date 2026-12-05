@@ -172,6 +172,19 @@ manual_sources:
   apartments:
     - https://www.apartments.com/jersey-city-nj/under-5000/
     - https://www.apartments.com/hoboken-nj/under-5000/
+  # Big managed buildings (user 2026-12-05). Their Apartments.com cards show only the cheapest
+  # studio/1-bed price, so the "New" pass never sees their 2BR/2BA units. The scheduled run
+  # opens each page by hand ONCE A DAY (meta `last_buildings_check`) and reads the unit grid.
+  # Recipe: MANUAL_SOURCES.md "Managed buildings". The run appends newly seen in-range buildings.
+  managed_buildings:
+    - { name: "VYV",                  url: "https://www.apartments.com/vyv-jersey-city-nj/jp9pcv5/",                  address: "474 Warren St, Jersey City, NJ" }
+    - { name: "Columbus Collection",  url: "https://www.apartments.com/columbus-collection-jersey-city-nj/q44p10z/",  address: "90 Christopher Columbus Dr, Jersey City, NJ" }
+    - { name: "Vantage Collection",   url: "https://www.apartments.com/vantage-collection-jersey-city-nj/lzl2jtg/",   address: "1-33 Park View Ave, Jersey City, NJ" }
+    - { name: "CMPND 15 Central",     url: "https://www.apartments.com/cmpnd-15-central-jersey-city-nj/sd28h64/",     address: "626 Newark Ave, Jersey City, NJ" }
+    - { name: "CMPND 26 Van Reipen",  url: "https://www.apartments.com/cmpnd-26-van-reipen-jersey-city-nj/tne8749/",  address: "26 Van Reipen Ave, Jersey City, NJ" }
+    - { name: "The Journal",          url: "https://www.apartments.com/the-journal-jersey-city-nj/5tvhkqn/",          address: "36 Journal Sq, Jersey City, NJ" }
+    - { name: "505 Summit",           url: "https://www.apartments.com/505-summit-jersey-city-nj/sttw787/",           address: "500 Summit Ave, Jersey City, NJ" }
+    - { name: "425 Summit Ave",       url: "https://www.apartments.com/425-summit-ave-jersey-city-nj/xgt5chp/",       address: "425 Summit Ave, Jersey City, NJ" }
 
 # --- stage-2 research ---------------------------------------------------------------
 owner_lookup: none            # DataSF assessor roll is SF-only -> owner check neutral

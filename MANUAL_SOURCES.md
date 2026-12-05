@@ -264,6 +264,26 @@ pages load fine in headful chromerpc, so it is gathered by hand like Zillow. Pro
 - A listing at the same price for many months ("464 days on market") is often a stale or
   lead-gen ad — keep it anyway (no age limit on StreetEasy) and say so in the verdict.
 
+## Managed buildings — once a day, BY HAND (added 2026-12-05, user)
+A big managed building's Apartments.com card shows only its cheapest studio / 1-bed "from" price,
+so the New-pill pass never sees its 2BR/2BA units (the 2026-12-05 audit found 8 such buildings in
+PATH range). The list lives in the profile: `manual_sources.managed_buildings` (name, url, address).
+- **Cadence:** once per 24 h (meta `last_buildings_check`), one building page per call, 20–40 s apart.
+- **Read** the page text after scrolling "Pricing & Floor Plans": plan headers
+  `$<price> <N> Beds <M> Baths <sqft> Sq Ft` and unit rows
+  `Unit <no> price $<price> square feet <sqft> availability <date>`. Plans showing "Call for Rent" /
+  "Not Available" have no available unit — ignore them (a 425 Summit 3BR "Call for Rent" plan sat next
+  to a $3,055 studio row and fooled a naive regex).
+- **Insert** each available in-scope unit not already in the DB (same street + unit, any source) as
+  `source='apartments'`, id `ap<listingid>_<unit>`, url = the building page, title `<building> #<unit>`.
+- **Remove** a building's `ap<listingid>_…` rows whose unit is no longer listed; **re-confirm** the
+  ones still listed (`first_seen_at = now`, price updated) so `check_links`' 30-day age-out of
+  manual-source rows doesn't drop a unit that is still available.
+- **Grow the list:** a building card in the New set within 0.8 mi of a Midtown PATH that is not listed
+  yet gets appended (the only profile edit the scheduled run may make).
+- Buildings already read from their OWN site (`source='original'`, e.g. Newport, Avalon Cove, The Beacon)
+  are not on this list.
+
 ## chromerpc
 `refresh.py` launches a headful chromerpc on :50051 and (if no prebuilt binary) clones
 + builds it into an OS temp dir; it leaves it running for this manual gather. If you
