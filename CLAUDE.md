@@ -68,6 +68,10 @@ safety tier ignores it). Earlier profiles: `menlo_park` (2026-11-06), `sf` (lega
 > the `new → vetted → contacted → interested` status model, and the single combined
 > Telegram digest. The refresh cron runs it when enabled.
 >
+> **How a listing is contacted (user, 2026-12-03):** each question is its own point on its own
+> line; share NOTHING about the user but the first name unless the listing explicitly asks, and then
+> only what was asked, never personal info that could be misused. See OUTREACH.md Stage 2 step 2.
+>
 > **The outreach move-in date is NEVER hard-coded.** Every run sets it to THAT run's
 > pull date — the `last_pull` watermark stamped at start-of-fetch — **plus exactly one
 > calendar month**, recomputed at compose time (pulled Aug 15 → "September 15"). Never
@@ -226,6 +230,10 @@ Craigslist,"* *"any new places today?"* — run the pipeline below end to end.
   **Rate-limited (user 2026-12-02, after the "Press & Hold" bot check):** `scripts/fetch/streeteasy_budget.py`
   gates it — one session per 8 h, max 7 page loads 45 s apart, page 1 of each search only, 24 h pause after
   any bot check (`start` / `load` before each page / `blocked`).
+- **Managed buildings** (added 2026-12-05, user) — big buildings whose Apartments.com card hides their
+  2BR/2BA units behind a studio/1-bed "from" price. The scheduled run opens each page in
+  `manual_sources.managed_buildings` BY HAND once a day and inserts available in-scope units
+  (`ap<listingid>_<unit>`). Recipe: `MANUAL_SOURCES.md` "Managed buildings".
 All sources feed the SAME downstream (vetting, dedup, dashboard). `scripts/vet/dedup.py`
 merges the same unit ACROSS sources (by shared image id, address, OR rounded coords +
 price + room_type) into one tile; the dossier lists each source's link.
@@ -732,7 +740,11 @@ NOT a 1BR/1BA, so `is_1br1ba:false`, but it is still top-priority — give it a
 - `scripts/lib/db.py` — SQLite schema + CLI (`init`, `list`, `show`, `set-status`).
 - `dashboard/` — the public static site on Vercel (listing grid, `/map/`, `/neighborhood/`);
   reads Supabase with the public anon key (`dashboard/config.js`, shared by `registry.js` and
-  `search.js` — the navbar's fuzzy search over building name + address, top 5 results). `scripts/area/build_crime_model.py` +
+  `search.js` — fuzzy search over building name + address, top 5 results; user 2026-12-05: on the home
+  page it sits above the filters (phones: under the title, above Filters / Sort), on the map beside the
+  Filters button (phones: a floating bar above Filters + the safety legend), elsewhere in the navbar; on
+  the map a "Show <text> on the map" row geocodes an address (Nominatim, only on an explicit pick) and
+  drops a RED pin with a box giving the address + its map area's safety rating). `scripts/area/build_crime_model.py` +
   `scripts/area/build_neighborhood_page.py` rebuild the crime model and the article.
   `scripts/area/build_pois.py` rebuilds the OpenStreetMap amenities file (profile
   `amenities.file`; one Overpass query, rebuild every week or two) behind the detail

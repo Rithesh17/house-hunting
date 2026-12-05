@@ -1,22 +1,33 @@
-// Navbar search (every page): fuzzy match over each listing's building name and address,
-// top 5 shown as compact listing rows (the list card without photos or Directions).
-// Picking one opens its detail view in place (list / map pages, via registry.js), or goes
-// to /?id=<id> elsewhere. Matching runs in the browser; no extra service.
+// Search bar: fuzzy match over each listing's building name and address, top 5 shown as compact
+// listing rows (the list card without photos or Directions). Picking one opens its detail view in
+// place (list / map pages, via registry.js), or goes to /?id=<id> elsewhere. Matching runs in the
+// browser; no extra service.
+// Where it sits (user 2026-12-05): home page = above the filters (desktop: top of the sidebar;
+// phones: under the title, above the Filters / Sort toggles); map = the toolbar beside the Filters
+// button (phones: a floating bar above Filters and the safety legend); other pages = the navbar.
+// Map only: the last row "Show <address> on the map" looks the typed address up (OpenStreetMap
+// Nominatim, one request per explicit pick, never while typing) and drops a plain pin with a box
+// giving the address and the safety rating of the map area it falls in.
 (() => {
   const cfg = window.REGISTRY_CONFIG, nav = document.querySelector(".navbar");
   if (!cfg || !nav) return;
   const MAX = 5;
   const COLS = "id,building_name,street,short_address,address,locality,price,bedrooms,bathrooms," +
                "path_station,path_miles,legit_score,fit_score,legit_label";
+  const PAGE = document.body.dataset.page;
+  const home = PAGE === "list" && document.querySelector(".browse");
+  const toolbar = PAGE === "map" && document.querySelector(".map-toolbar");
 
   const box = Object.assign(document.createElement("div"), { className: "search" });
   box.setAttribute("role", "search");
   box.innerHTML = `
-    <input class="search__input" type="search" placeholder="Search address or building" autocomplete="off"
-           spellcheck="false" role="combobox" aria-label="Search listings by address or building name"
+    <input class="search__input" type="search" placeholder="${toolbar ? "Search address, building or any street" : "Search address or building"}"
+           autocomplete="off" spellcheck="false" role="combobox" aria-label="Search listings by address or building name"
            aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" />
     <ul class="search__results" id="search-results" role="listbox" aria-label="Matching listings" hidden></ul>`;
-  nav.append(box);
+  if (home) { box.classList.add("search--page"); home.prepend(box); }
+  else if (toolbar) { box.classList.add("search--map"); toolbar.append(box); }
+  else nav.append(box);
   const input = box.querySelector(".search__input"), list = box.querySelector(".search__results");
 
   // --- data: reuse the page's rows when registry.js loaded them, else fetch once -------
@@ -144,19 +155,39 @@
     input.setAttribute("aria-activedescendant", items[active].id);
     items[active].scrollIntoView({ block: "nearest" });
   }
+  // map only: the last row offers to find the typed text as an address
+  function addressRow(q, i) {
+    const li = el("li", "search__item search__item--place");
+    Object.assign(li, { id: `search-opt-${i}` });
+    li.setAttribute("role", "option");
+    li.setAttribute("aria-selected", "false");
+    const a = el("a", "search__link search__link--place");
+    a.href = "#";
+    a.tabIndex = -1;
+    a.append(el("span", "search__place-icon"), el("span", "search__place-text"));
+    a.lastChild.append("Show ", el("strong", null, q), " on the map");
+    li.append(a);
+    li.addEventListener("mousedown", e => e.preventDefault());
+    li.addEventListener("click", e => { e.preventDefault(); lookUp(q); });
+    return li;
+  }
   async function update() {
     const q = input.value.trim();
     if (!q) { show(false); return; }
     if (!index) index = buildIndex(await rows());
     if (input.value.trim() !== q) return;   // typed on while the data loaded
     hits = search(q);
-    list.replaceChildren(...(hits.length ? hits.map(row) : [el("li", "search__empty", "No matching listings")]));
+    const items = hits.map(row);
+    if (toolbar && q.length >= 3) items.push(addressRow(q, items.length));
+    else if (!hits.length) items.push(el("li", "search__empty", "No matching listings"));
+    list.replaceChildren(...items);
     active = -1;
     show(true);
   }
   function pick(d) {
     show(false);
     input.blur();
+    clearPlace();
     // list / map page: open the detail view in place (registry.js); elsewhere, go to the listing
     if (typeof openDetail === "function" && typeof byId !== "undefined" && byId.has(d.id)) openDetail(byId.get(d.id));
     else location.href = `/?id=${encodeURIComponent(d.id)}`;
@@ -170,11 +201,86 @@
       e.preventDefault();
       setActive(active + (e.key === "ArrowDown" ? 1 : -1));
     } else if (e.key === "Enter") {
+      const q = input.value.trim();
+      // a highlighted row, else the best listing, else (map) the typed address
+      if (active >= hits.length && toolbar) { e.preventDefault(); lookUp(q); return; }
       const d = hits[active >= 0 ? active : 0];
       if (d && !list.hidden) { e.preventDefault(); pick(d); }
+      else if (toolbar && q.length >= 3) { e.preventDefault(); lookUp(q); }
     } else if (e.key === "Escape") {
       if (!list.hidden) { e.preventDefault(); show(false); } else input.value = "";
     }
   });
   input.addEventListener("blur", () => show(false));
+
+  // --- map: look an address up and pin it with its area's safety rating -----------------
+  // Nominatim (free, OpenStreetMap): one request per explicit "Show on the map", limited to the
+  // search region; the rating comes from the same safety-areas.geojson the map draws.
+  const REGION_BOX = "-74.125,40.800,-73.985,40.655";   // viewbox: west,north,east,south (JC, Hoboken, Weehawken, UC, WNY)
+  const TIER_LABEL = { ok: "Safe", mostly: "Mostly safe", caution: "Caution", avoid: "Avoid" };
+  let areas = null, marker = null, popup = null, lastLookup = 0;
+  const loadAreas = () => areas ||= fetch("/safety-areas.geojson").then(r => r.ok ? r.json() : { features: [] })
+    .then(g => g.features.filter(f => f.properties.kind === "region")).catch(() => []);
+  function inRing(x, y, ring) {   // ray casting
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+  const inPolygon = (x, y, rings) => inRing(x, y, rings[0]) && !rings.slice(1).some(h => inRing(x, y, h));
+  async function areaAt(lng, lat) {
+    for (const f of await loadAreas()) {
+      const g = f.geometry, polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+      if (polys.some(p => inPolygon(lng, lat, p))) return f.properties;
+    }
+    return null;
+  }
+  function clearPlace() { popup?.remove(); marker?.remove(); popup = marker = null; }
+  function placeLabel(r) {   // "15 Saint Pauls Avenue, Jersey City" from Nominatim's parts
+    const a = r.address || {};
+    const street = [a.house_number, a.road || a.pedestrian || a.footway].filter(Boolean).join(" ");
+    const town = a.city || a.town || a.village || a.suburb || a.county;
+    return [street || r.name, town].filter(Boolean).join(", ") || r.display_name;
+  }
+  async function lookUp(q) {
+    const m = typeof map !== "undefined" ? map : null;
+    if (!m || !q) return;
+    show(false);
+    input.blur();
+    const wait = 1100 - (Date.now() - lastLookup);   // Nominatim's limit: one request a second
+    if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    lastLookup = Date.now();
+    const url = "https://nominatim.openstreetmap.org/search?" + new URLSearchParams({
+      q, format: "jsonv2", addressdetails: "1", limit: "1", countrycodes: "us", viewbox: REGION_BOX, bounded: "1" });
+    let r = null;
+    try { r = (await fetch(url, { headers: { "Accept-Language": "en" } }).then(x => x.ok ? x.json() : []))[0]; }
+    catch { r = null; }
+    clearPlace();
+    if (typeof detail !== "undefined" && detail?.open) detail.close();
+    if (!r) { showNotFound(q); return; }
+    const lng = +r.lon, lat = +r.lat, area = await areaAt(lng, lat);
+    const card = el("div", "place-card");
+    card.append(el("p", "place-card__addr", placeLabel(r)));
+    const line = el("p", "place-card__safety");
+    if (area) {
+      const tag = el("span", "safety-tag", TIER_LABEL[area.tier] || area.tier);
+      tag.dataset.tier = area.tier;
+      line.append(tag, el("span", "place-card__hood", area.name));
+    } else line.append(el("span", "place-card__hood", "Outside the rated areas"));
+    card.append(line);
+    // red: a looked-up address, not a listing (user 2026-12-05)
+    marker = new maplibregl.Marker({ color: "#d4453b" }).setLngLat([lng, lat]).addTo(m);
+    popup = new maplibregl.Popup({ offset: [0, -40], className: "place-tip", maxWidth: "280px", closeOnClick: false })
+      .setLngLat([lng, lat]).setDOMContent(card).addTo(m);
+    popup.on("close", () => { marker?.remove(); marker = null; });
+    marker.getElement().addEventListener("click", e => { e.stopPropagation(); if (popup && !popup.isOpen()) popup.addTo(m); });
+    m.easeTo({ center: [lng, lat], zoom: Math.max(m.getZoom(), 15.5), duration: 700 });
+  }
+  function showNotFound(q) {
+    list.replaceChildren(el("li", "search__empty", `Couldn't find "${q}" around Jersey City or Hoboken`));
+    show(true);
+    setTimeout(() => show(false), 3500);
+  }
 })();

@@ -18,9 +18,13 @@
   </nav>
   <main class="map-page">
     <div class="map" id="map" role="region" aria-label="Map of listings"></div>
-    <button type="button" class="map-filters__open" aria-controls="map-filters" aria-expanded="false" aria-label="Filters" title="Filters">
-      <span class="map-filters__open-icon" aria-hidden="true"></span>
-    </button>
+    <!-- top-left toolbar: Filters button + the search bar (search.js puts it here). Wider screens:
+         one row, search to the right of Filters; phones: the search is a full-width floating bar on top -->
+    <div class="map-toolbar">
+      <button type="button" class="map-filters__open" aria-controls="map-filters" aria-expanded="false" aria-label="Filters" title="Filters">
+        <span class="map-filters__open-icon" aria-hidden="true"></span>
+      </button>
+    </div>
     <div class="map-filters" id="map-filters" role="dialog" aria-label="Filters">
     <div class="map-filters__head">
       <h2 class="map-filters__title">Filters</h2>
