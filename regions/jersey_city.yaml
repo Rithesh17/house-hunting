@@ -131,7 +131,7 @@ amenities:
 best_message:
   min_beds: 2
   min_baths: 2
-  max_price: 3800
+  max_price: 3800        # inclusive: a unit at exactly $3,800 is alerted (user 2026-12-08)
   min_legit_score: 60
   # user 2026-12-01: stick to the coastline (Hoboken, Newport, Downtown) and units close to it;
   # deeper Journal Square isn't appealing -> the unit's nearest Midtown PATH must be one of these
@@ -185,6 +185,7 @@ manual_sources:
     - { name: "The Journal",          url: "https://www.apartments.com/the-journal-jersey-city-nj/5tvhkqn/",          address: "36 Journal Sq, Jersey City, NJ" }
     - { name: "505 Summit",           url: "https://www.apartments.com/505-summit-jersey-city-nj/sttw787/",           address: "500 Summit Ave, Jersey City, NJ" }
     - { name: "425 Summit Ave",       url: "https://www.apartments.com/425-summit-ave-jersey-city-nj/xgt5chp/",       address: "425 Summit Ave, Jersey City, NJ" }
+    - { name: "Hoboken South Waterfront", url: "https://www.apartments.com/hoboken-south-waterfront-hoboken-nj/45fy2sk/", address: "235 Hudson St, Hoboken, NJ" }   # added by scheduled run 2026-12-05
 
 # --- stage-2 research ---------------------------------------------------------------
 owner_lookup: none            # DataSF assessor roll is SF-only -> owner check neutral

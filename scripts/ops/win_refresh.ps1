@@ -66,7 +66,7 @@ STAGE 3 — CL SCAMS, BY HAND: for each Craigslist row confirmed likely-scam thi
 
 DO NOT do the Craigslist contact reveal (CLAUDE.md step 4c) or click any reply button: outreach is on hold, so this OVERRIDES CLAUDE.md for scheduled runs.
 
-STAGE 4 — PUBLISH + TELEGRAM: py scripts/publish/sync_supabase.py ; then py scripts/publish/notify.py --best --quiet-if-empty (sends ONE message only if this run found a 2+bd/2+ba unit UNDER $3,800 in a good coastline-side area; otherwise it sends nothing; nothing otherwise — do NOT send any other Telegram message). Then py scripts/publish/purge_images.py --all and py scripts/refresh.py --teardown-chromerpc.
+STAGE 4 — PUBLISH + TELEGRAM: py scripts/publish/sync_supabase.py ; then py scripts/publish/notify.py --best --quiet-if-empty (sends ONE message only if this run found a 2+bd/2+ba unit at or under $3,800 in a good coastline-side area; otherwise it sends nothing; nothing otherwise — do NOT send any other Telegram message). Then py scripts/publish/purge_images.py --all and py scripts/refresh.py --teardown-chromerpc.
 
 End with a short plain-text summary: counts per source, kept/rejected, what was sent, anything skipped and why.
 '@

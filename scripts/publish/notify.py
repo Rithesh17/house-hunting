@@ -144,7 +144,7 @@ def good_area(row, bm: dict) -> str | None:
 
 def send_best(conn, cfg: dict, dry_run: bool = False, quiet_if_empty: bool = False) -> None:
     """The after-every-run message (user 2026-12-01): this run's new whole units with
-    2+ bed / 2+ bath under the profile's best_message.max_price in a good area. "This run" =
+    2+ bed / 2+ bath at or under the profile's best_message.max_price in a good area. "This run" =
     first seen since the run's start-of-fetch watermark (last_pull_<region>)."""
     bm = cfg["region"].get("best_message") or {}
     cap = bm.get("max_price", 3800)
@@ -166,18 +166,18 @@ def send_best(conn, cfg: dict, dry_run: bool = False, quiet_if_empty: bool = Fal
         if tag and r["price"]:
             pool.append((r, tag))
     pool.sort(key=lambda x: (x[0]["price"] > cap, x[1] != "Safe", _rank_key(x[0])))
-    under = [(r, t) for r, t in pool if r["price"] < cap]
+    under = [(r, t) for r, t in pool if r["price"] <= cap]   # cap included (user 2026-12-08)
     # User 2026-12-01: send ONLY when the run found a unit under the cap. No "nothing under
     # $X" note and no over-cap fallback list (quiet_if_empty is kept for CLI compatibility).
     if not under:
-        print(f"Best-of-run: nothing under ${cap:,} this run; no message.")
+        print(f"Best-of-run: nothing at or under ${cap:,} this run; no message.")
         return
 
     def block(r, tag):
         return _item_block(r).replace("📍 ", f"📍 {tag} · ", 1)
 
     header = (f"🏠 <b>Jersey City — best of this run</b>\n"
-              f"2+ bed / 2+ bath under ${cap:,} in a Safe or Mostly safe area")
+              f"2+ bed / 2+ bath up to ${cap:,} in a Safe or Mostly safe area")
     blocks = [block(r, t) for r, t in under]
     footer = f"🗺 Full ledger: {_h(DASHBOARD_URL)}"
     msgs = _chunk_blocks(header, blocks, footer)
@@ -188,7 +188,7 @@ def send_best(conn, cfg: dict, dry_run: bool = False, quiet_if_empty: bool = Fal
         for r, _ in under:
             db.mark_notified(conn, r["id"])
         conn.commit()
-        print(f"Sent best-of-run message: {len(under)} under ${cap:,}.")
+        print(f"Sent best-of-run message: {len(under)} at or under ${cap:,}.")
     else:
         print("Best-of-run send failed.", file=sys.stderr)
 
@@ -196,7 +196,7 @@ def send_best(conn, cfg: dict, dry_run: bool = False, quiet_if_empty: bool = Fal
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--best", action="store_true",
-                    help="the after-every-run message: this run's new 2+bed/2+bath units under "
+                    help="the after-every-run message: this run's new 2+bed/2+bath units at or under "
                          "the profile's best_message.max_price in a Safe / Mostly safe area "
                          "(says so when there are none under the cap)")
     ap.add_argument("--dry-run", action="store_true", help="with --best, print instead of sending")
